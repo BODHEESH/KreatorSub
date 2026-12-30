@@ -1,0 +1,702 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CREATOR
+  MODERATOR
+  FINANCE
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+model User {
+  id              String     @id @default(uuid()) @db.Uuid
+  email           String     @unique
+  passwordHash    String
+  handle          String     @unique
+  displayName     String
+  bio             String     @default("")
+  avatarKey       String?
+  roles           Role[]
+  status          UserStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?  @db.Timestamptz(3)
+  totpSecretEnc   String?
+  totpEnabledAt   DateTime?  @db.Timestamptz(3)
+  totpLastStep    Int?
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @db.Timestamptz(3)
+
+  sessions         Session[]
+  otpCodes         OtpCode[]
+  consents         ConsentRecord[]
+  deletionRequests DeletionRequest[]
+  creator          Creator?
+  memberships      Membership[]
+  payments         Payment[]
+  follows          Follow[]
+  likes            Like[]
+  saves            Save[]
+  comments         Comment[]
+  reports          Report[]
+  notifications    Notification[]
+  supportTickets   SupportTicket[]
+}
+
+model Session {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  tokenHash   String    @unique
+  userAgent   String    @default("")
+  mfaPassedAt DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime  @db.Timestamptz(3)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum OtpPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model OtpCode {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  purpose   OtpPurpose
+  codeHash  String
+  attempts  Int        @default(0)
+  expiresAt DateTime   @db.Timestamptz(3)
+  usedAt    DateTime?  @db.Timestamptz(3)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+}
+
+model ConsentRecord {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  kind      String
+  version   String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum RequestStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+model DeletionRequest {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @db.Uuid
+  status       RequestStatus @default(PENDING)
+  scheduledFor DateTime      @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  completedAt  DateTime?     @db.Timestamptz(3)
+  user         User          @relation(fields: [userId], references: [id])
+
+  @@index([status, scheduledFor])
+}
+
+enum CreatorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model Creator {
+  id              String             @id @default(uuid()) @db.Uuid
+  userId          String             @unique @db.Uuid
+  slug            String             @unique
+  displayName     String
+  bio             String             @default("")
+  category        String
+  status          CreatorStatus      @default(PENDING)
+  verification    VerificationStatus @default(UNVERIFIED)
+  identityEnc     String?
+  createdAt       DateTime           @default(now()) @db.Timestamptz(3)
+  user            User               @relation(fields: [userId], references: [id])
+  partnership     Partnership?
+  plans           Plan[]
+  memberships     Membership[]
+  payments        Payment[]
+  payoutAccount   PayoutAccount?
+  payouts         Payout[]
+  videos          Video[]
+  followers       Follow[]
+  ledgerAccounts  LedgerAccount[]
+
+  @@index([status, createdAt])
+}
+
+enum PartnershipStatus {
+  PROSPECT
+  ONBOARDING
+  ACTIVE
+  ENDED
+}
+
+model Partnership {
+  id        String            @id @default(uuid()) @db.Uuid
+  creatorId String            @unique @db.Uuid
+  managerId String            @db.Uuid
+  status    PartnershipStatus
+  notes     String            @default("")
+  checklist Json              @default("[]")
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+  creator   Creator           @relation(fields: [creatorId], references: [id])
+}
+
+model Plan {
+  id              String       @id @default(uuid()) @db.Uuid
+  creatorId       String       @db.Uuid
+  name            String
+  description     String       @default("")
+  pricePaise      Int
+  currency        String       @default("INR")
+  active          Boolean      @default(true)
+  providerPlanRef String?
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  creator         Creator      @relation(fields: [creatorId], references: [id])
+  memberships     Membership[]
+
+  @@index([creatorId, active])
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+model Membership {
+  id                 String           @id @default(uuid()) @db.Uuid
+  userId             String           @db.Uuid
+  creatorId          String           @db.Uuid
+  planId             String           @db.Uuid
+  status             MembershipStatus @default(PENDING)
+  pricePaise         Int
+  commissionBps      Int
+  currentPeriodStart DateTime?        @db.Timestamptz(3)
+  currentPeriodEnd   DateTime?        @db.Timestamptz(3)
+  cancelAtPeriodEnd  Boolean          @default(false)
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @db.Timestamptz(3)
+  user               User             @relation(fields: [userId], references: [id])
+  creator            Creator          @relation(fields: [creatorId], references: [id])
+  plan               Plan             @relation(fields: [planId], references: [id])
+  mandate            PaymentMandate?
+  payments           Payment[]
+
+  @@index([userId, creatorId])
+  @@index([creatorId, status])
+  @@index([status, currentPeriodEnd])
+}
+
+enum MandateStatus {
+  CREATED
+  ACTIVE
+  REVOKED
+}
+
+model PaymentMandate {
+  id           String        @id @default(uuid()) @db.Uuid
+  membershipId String        @unique @db.Uuid
+  provider     String
+  providerRef  String        @unique
+  status       MandateStatus @default(CREATED)
+  checkoutUrl  String?
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  membership   Membership    @relation(fields: [membershipId], references: [id])
+}
+
+enum PaymentStatus {
+  CREATED
+  CAPTURED
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  DISPUTED
+}
+
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  membershipId      String        @db.Uuid
+  userId            String        @db.Uuid
+  creatorId         String        @db.Uuid
+  provider          String
+  providerPaymentId String?       @unique
+  idempotencyKey    String?
+  status            PaymentStatus @default(CREATED)
+  currency          String        @default("INR")
+  amountPaise       Int
+  feePaise          Int           @default(0)
+  feeTaxPaise       Int           @default(0)
+  commissionPaise   Int           @default(0)
+  creatorPaise      Int           @default(0)
+  refundedPaise     Int           @default(0)
+  capturedAt        DateTime?     @db.Timestamptz(3)
+  settledAt         DateTime?     @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+  membership        Membership    @relation(fields: [membershipId], references: [id])
+  user              User          @relation(fields: [userId], references: [id])
+  creator           Creator       @relation(fields: [creatorId], references: [id])
+  refunds           Refund[]
+  disputes          Dispute[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([creatorId, createdAt])
+  @@index([createdAt])
+}
+
+model WebhookEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  provider    String
+  eventId     String
+  type        String
+  payload     Json
+  receivedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  processedAt DateTime? @db.Timestamptz(3)
+  attempts    Int       @default(0)
+  lastError   String?
+
+  @@unique([provider, eventId])
+  @@index([processedAt, receivedAt])
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+model Refund {
+  id               String       @id @default(uuid()) @db.Uuid
+  paymentId        String       @db.Uuid
+  amountPaise      Int
+  reason           String
+  status           RefundStatus @default(PENDING)
+  idempotencyKey   String       @unique
+  providerRefundId String?      @unique
+  actorId          String       @db.Uuid
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+  payment          Payment      @relation(fields: [paymentId], references: [id])
+
+  @@index([paymentId])
+}
+
+enum DisputeStatus {
+  OPEN
+  WON
+  LOST
+}
+
+model Dispute {
+  id                String        @id @default(uuid()) @db.Uuid
+  paymentId         String        @db.Uuid
+  providerDisputeId String        @unique
+  amountPaise       Int
+  commissionPaise   Int
+  status            DisputeStatus @default(OPEN)
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+  resolvedAt        DateTime?     @db.Timestamptz(3)
+  payment           Payment       @relation(fields: [paymentId], references: [id])
+
+  @@index([paymentId])
+}
+
+model LedgerAccount {
+  id        String        @id @default(uuid()) @db.Uuid
+  code      String        @unique
+  creatorId String?       @db.Uuid
+  creator   Creator?      @relation(fields: [creatorId], references: [id])
+  entries   LedgerEntry[]
+}
+
+model LedgerTransaction {
+  id          String        @id @default(uuid()) @db.Uuid
+  kind        String
+  reference   String
+  description String
+  currency    String        @default("INR")
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  entries     LedgerEntry[]
+
+  @@unique([kind, reference])
+  @@index([createdAt])
+}
+
+model LedgerEntry {
+  id            String            @id @default(uuid()) @db.Uuid
+  transactionId String            @db.Uuid
+  accountId     String            @db.Uuid
+  debitPaise    Int               @default(0)
+  creditPaise   Int               @default(0)
+  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id])
+  account       LedgerAccount     @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+  @@index([transactionId])
+}
+
+model PayoutAccount {
+  id         String   @id @default(uuid()) @db.Uuid
+  creatorId  String   @unique @db.Uuid
+  holderName String
+  upiEnc     String
+  upiMasked  String
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  creator    Creator  @relation(fields: [creatorId], references: [id])
+}
+
+enum PayoutStatus {
+  REQUESTED
+  APPROVED
+  PAID
+  REJECTED
+}
+
+model Payout {
+  id          String       @id @default(uuid()) @db.Uuid
+  creatorId   String       @db.Uuid
+  amountPaise Int
+  status      PayoutStatus @default(REQUESTED)
+  destination String
+  reference   String?
+  reason      String?
+  approvedBy  String?      @db.Uuid
+  paidBy      String?      @db.Uuid
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+  creator     Creator      @relation(fields: [creatorId], references: [id])
+
+  @@index([creatorId, createdAt])
+  @@index([status, createdAt])
+}
+
+model ReconciliationRun {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String   @db.Uuid
+  summary   Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+enum Visibility {
+  PUBLIC
+  PREMIUM
+}
+
+enum VideoState {
+  UPLOADING
+  PROCESSING
+  READY
+  PUBLISHED
+  FAILED
+  REMOVED
+}
+
+enum Moderation {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Video {
+  id               String          @id @default(uuid()) @db.Uuid
+  creatorId        String          @db.Uuid
+  caption          String          @default("")
+  visibility       Visibility      @default(PUBLIC)
+  state            VideoState      @default(UPLOADING)
+  moderation       Moderation      @default(PENDING)
+  moderationReason String?
+  publishWhenReady Boolean         @default(true)
+  failureReason    String?
+  durationMs       Int?
+  width            Int?
+  height           Int?
+  assetId          String?         @unique @db.Uuid
+  likeCount        Int             @default(0)
+  commentCount     Int             @default(0)
+  viewCount        Int             @default(0)
+  publishedAt      DateTime?       @db.Timestamptz(3)
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
+  creator          Creator         @relation(fields: [creatorId], references: [id])
+  asset            VideoAsset?     @relation("current", fields: [assetId], references: [id])
+  assets           VideoAsset[]    @relation("versions")
+  upload           VideoUpload?
+  likes            Like[]
+  saves            Save[]
+  comments         Comment[]
+  appeals          Appeal[]
+  playbackEvents   PlaybackEvent[]
+
+  @@index([state, moderation, publishedAt(sort: Desc), id])
+  @@index([creatorId, createdAt])
+}
+
+model VideoAsset {
+  id              String   @id @default(uuid()) @db.Uuid
+  videoId         String   @db.Uuid
+  prefix          String   @unique
+  posterKey       String
+  lockedPosterKey String
+  renditions      Json
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  video           Video    @relation("versions", fields: [videoId], references: [id])
+  currentFor      Video?   @relation("current")
+
+  @@index([videoId])
+}
+
+enum UploadStatus {
+  PENDING
+  COMPLETED
+  EXPIRED
+  PURGED
+}
+
+model VideoUpload {
+  id          String       @id @default(uuid()) @db.Uuid
+  videoId     String       @unique @db.Uuid
+  key         String       @unique
+  storageRef  String
+  fileName    String
+  sizeBytes   Int
+  sha256      String
+  status      UploadStatus @default(PENDING)
+  expiresAt   DateTime     @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  completedAt DateTime?    @db.Timestamptz(3)
+  video       Video        @relation(fields: [videoId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+model Follow {
+  userId    String   @db.Uuid
+  creatorId String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creator   Creator  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@id([userId, creatorId])
+  @@index([creatorId])
+}
+
+model Like {
+  userId    String   @db.Uuid
+  videoId   String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId])
+  @@index([videoId])
+}
+
+model Save {
+  userId    String   @db.Uuid
+  videoId   String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId])
+  @@index([videoId])
+}
+
+model Comment {
+  id        String    @id @default(uuid()) @db.Uuid
+  videoId   String    @db.Uuid
+  userId    String    @db.Uuid
+  body      String
+  removedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  video     Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([videoId, createdAt])
+}
+
+enum TargetType {
+  VIDEO
+  COMMENT
+  CREATOR
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+model Report {
+  id         String       @id @default(uuid()) @db.Uuid
+  reporterId String       @db.Uuid
+  targetType TargetType
+  targetId   String       @db.Uuid
+  reason     String
+  detail     String       @default("")
+  evidence   Json
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+  resolvedAt DateTime?    @db.Timestamptz(3)
+  reporter   User         @relation(fields: [reporterId], references: [id])
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([status, createdAt])
+}
+
+model ModerationAction {
+  id         String     @id @default(uuid()) @db.Uuid
+  actorId    String     @db.Uuid
+  targetType TargetType
+  targetId   String     @db.Uuid
+  decision   String
+  reason     String
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([targetType, targetId, createdAt])
+}
+
+enum AppealStatus {
+  OPEN
+  UPHELD
+  REINSTATED
+}
+
+model Appeal {
+  id         String       @id @default(uuid()) @db.Uuid
+  videoId    String       @db.Uuid
+  message    String
+  status     AppealStatus @default(OPEN)
+  response   String?
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+  resolvedAt DateTime?    @db.Timestamptz(3)
+  video      Video        @relation(fields: [videoId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  type      String
+  title     String
+  link      String?
+  readAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model PlaybackEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  videoId   String   @db.Uuid
+  kind      String
+  valueMs   Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([videoId, createdAt])
+  @@index([kind, createdAt])
+}
+
+model SupportTicket {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  subject   String
+  message   String
+  reply     String?
+  status    RequestStatus @default(PENDING)
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  user      User          @relation(fields: [userId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  actorId       String?  @db.Uuid
+  action        String
+  resource      String
+  detail        Json     @default("{}")
+  correlationId String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([resource])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  DEAD
+}
+
+/// Durable queue and transactional outbox. Rows are written in the same transaction as the change.
+model Job {
+  id           String    @id @default(uuid()) @db.Uuid
+  kind         String
+  dedupeKey    String    @unique
+  payload      Json
+  status       JobStatus @default(QUEUED)
+  attempts     Int       @default(0)
+  maxAttempts  Int       @default(4)
+  runAt        DateTime  @default(now()) @db.Timestamptz(3)
+  lockedUntil  DateTime? @db.Timestamptz(3)
+  dispatchedAt DateTime? @db.Timestamptz(3)
+  lastError    String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt   DateTime? @db.Timestamptz(3)
+
+  @@index([status, runAt])
+}
+
+/// Local stand-in for an email provider. Never used in production.
+model MailboxMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  to        String
+  subject   String
+  body      String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+}

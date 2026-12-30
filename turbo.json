@@ -1,0 +1,8 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["API_INTERNAL_URL", "NODE_ENV"],
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "src/generated/**", ".next/**", "!.next/cache/**"] },
+    "typecheck": { "dependsOn": ["^build"] }
+  }
+}

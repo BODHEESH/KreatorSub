@@ -1,0 +1,13 @@
+node_modules
+dist
+.next
+.data
+.turbo
+pnpm-lock.yaml
+packages/database/generated
+packages/database/migrations
+docs/api/openapi.json
+docs/SDD.md
+Claude_Code_Master_Execution_Prompt.md
+Creator_Subscription_Platform_SDD_v1.1.md
+*.tf
