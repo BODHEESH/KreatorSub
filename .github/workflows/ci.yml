@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
-        with: { node-version: 24 }
+        with: { node-version: 24, package-manager-cache: false }
       - run: npm install -g pnpm@12.31.0 && pnpm install --frozen-lockfile
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm build
@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
-        with: { node-version: 24 }
+        with: { node-version: 24, package-manager-cache: false }
       - run: npm install -g pnpm@12.31.0 && pnpm install --frozen-lockfile
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       # The same one-command start a person uses, from an empty checkout.
