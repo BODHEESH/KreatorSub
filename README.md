@@ -6,6 +6,8 @@ sell monthly memberships and see their earnings. Staff review content, creators 
 **Status: release candidate for local use. Not ready for the public.** Payments are a labelled test mode, email
 stays on this computer, and the legal pages are drafts. See [known limitations](docs/KNOWN_LIMITATIONS.md).
 
+<img src="docs/images/feed-phone.jpg" alt="The feed on a phone" width="220"> <img src="docs/images/feed-desktop.jpg" alt="The feed on a computer" width="600">
+
 ## Open it
 
 You need Node 22.12 or newer, pnpm 12 and FFmpeg.

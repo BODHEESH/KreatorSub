@@ -126,12 +126,13 @@ export function startBullConsumer(db: Db, config: AppConfig, handler: Handler, o
         take: 100,
       });
       for (const j of due) {
+        // Mark first. A fast failure clears the mark to ask for a retry, and marking afterwards would undo that.
+        await db.job.update({ where: { id: j.id }, data: { dispatchedAt: new Date() } });
         await queue.add(
           j.kind,
           { id: j.id },
           { jobId: `${j.id}-${j.attempts}`, removeOnComplete: true, removeOnFail: true },
         );
-        await db.job.update({ where: { id: j.id }, data: { dispatchedAt: new Date() } });
       }
     } catch (e) {
       console.error('relay:', (e as Error).message);

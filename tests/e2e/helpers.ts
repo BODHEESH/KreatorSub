@@ -19,3 +19,11 @@ export async function expectPlaying(page: Page) {
     )
     .toBe(true);
 }
+
+/** Opens the feed on a public reel. Other tests may have just put a premium one at the top. */
+export async function openPlayable(page: Page) {
+  const feed = (await (await page.request.get('/api/v1/feed/reels?limit=20')).json()) as {
+    items: { id: string; locked: boolean; premium: boolean }[];
+  };
+  await page.goto(`/reels/${feed.items.find((r) => !r.premium)!.id}`);
+}

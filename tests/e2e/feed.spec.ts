@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { active, expectPlaying, login } from './helpers.js';
+import { active, expectPlaying, login, openPlayable } from './helpers.js';
 
 const next = (page: Page) => page.keyboard.press('ArrowDown');
 const current = (page: Page) =>
@@ -9,7 +9,7 @@ const current = (page: Page) =>
 test('plays the first reel by itself, muted, and one video at a time while moving', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
+  await openPlayable(page);
   await expectPlaying(page);
   expect(
     await active(page)
@@ -34,7 +34,7 @@ test('plays the first reel by itself, muted, and one video at a time while movin
 });
 
 test('tapping pauses and plays, and sound can be turned on', async ({ page }) => {
-  await page.goto('/');
+  await openPlayable(page);
   await expectPlaying(page);
   const video = active(page).locator('video');
   const paused = () => video.evaluate((v: HTMLVideoElement) => v.paused);
@@ -71,9 +71,7 @@ test('likes, saves and comments stay after a reload', async ({ page }, info) => 
   const email = info.project.name === 'phone' ? 'fan2@demo.local' : 'fan1@demo.local';
   await login(page, email);
   await expect(active(page)).toBeVisible();
-  const id = (await page.request.get('/api/v1/feed/reels?limit=1').then((r) => r.json())).items[0]
-    .id as string;
-  await page.goto(`/reels/${id}`);
+  await openPlayable(page);
   const rail = active(page);
   await expect(rail.getByRole('button', { name: /^(Like|Unlike)$/ })).toBeVisible();
   await page.waitForLoadState('networkidle');
