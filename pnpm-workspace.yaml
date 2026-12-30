@@ -12,3 +12,7 @@ allowBuilds:
   sharp: true
   msgpackr-extract: false
   '@scarf/scarf': false
+# Security fixes for packages the Prisma command-line tool brings in. Drop once Prisma ships them.
+overrides:
+  effect@<3.22.1: ^3.22.1
+  mysql2@<3.25.0: ^3.25.0
