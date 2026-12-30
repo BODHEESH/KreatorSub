@@ -7,6 +7,7 @@ every paid service. Built from the owner's SDD and execution brief (kept out of 
 
 ## Done
 
+- 2026-12-31: all four CI jobs run, including backup restore; two vulnerable packages updated (`pnpm-workspace.yaml`)
 - 2026-12-31: docs, runbooks, Terraform (validated in CI, never applied), containers, CI
 - 2026-12-31: fixed: members locked out between period end and the renewal event (`packages/contracts/src/rules.ts`)
 - 2026-12-31: fixed: stored times drifted by 5:30 on a computer in India (`packages/database/src/index.ts`)

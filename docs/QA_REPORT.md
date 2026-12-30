@@ -4,22 +4,24 @@ Run on 31 December 2026 on Windows 11 with Node 26, PostgreSQL 18.4 and Chrome, 
 
 ## Results
 
-| Check                                                                    | Command                                            | Result                                       |
-| ------------------------------------------------------------------------ | -------------------------------------------------- | -------------------------------------------- |
-| Production build of all apps                                             | `pnpm build`                                       | PASS                                         |
-| Lint, types, formatting                                                  | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | PASS                                         |
-| Unit                                                                     | `pnpm test`                                        | PASS, 39 tests                               |
-| API, database, money, video                                              | `pnpm test:integration`                            | PASS, 52 tests                               |
-| S3 adapter (mock server) and BullMQ (real Redis)                         | same command, in CI                                | See the CI section                           |
-| Browser, desktop and phone sizes                                         | `pnpm test:e2e`                                    | PASS locally, 23 tests                       |
-| First start from nothing, and a second start                             | `start-kreatorsub.cmd`                             | PASS                                         |
-| Containers with Redis, demo videos encoded inside them, playback checked | CI job `containers`                                | PASS                                         |
-| Terraform format and validation                                          | CI job `infrastructure`                            | PASS. Never planned or applied               |
-| Load, 50 people for 20 seconds                                           | `pnpm test:load 50 20` with limits raised          | 24,219 replies, none failed. 95% under 61 ms |
-| Razorpay sandbox                                                         | none                                               | BLOCKED: needs the owner's test keys         |
-| CloudFront, S3 and AWS for real                                          | none                                               | BLOCKED: needs an account and approval       |
-| Safari, iPhone, Android devices                                          | none                                               | NOT RUN                                      |
-| Outside security test                                                    | none                                               | NOT RUN                                      |
+| Check                                                                    | Command                                            | Result                                         |
+| ------------------------------------------------------------------------ | -------------------------------------------------- | ---------------------------------------------- |
+| Production build of all apps                                             | `pnpm build`                                       | PASS                                           |
+| Lint, types, formatting                                                  | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | PASS                                           |
+| Unit                                                                     | `pnpm test`                                        | PASS, 39 tests                                 |
+| API, database, money, video                                              | `pnpm test:integration`                            | PASS, 52 tests                                 |
+| S3 adapter (mock server) and BullMQ (real Redis)                         | same command, in CI                                | PASS, 2 tests. Skipped locally: no Redis there |
+| Browser, desktop and phone sizes                                         | `pnpm test:e2e`                                    | PASS, 23 tests, locally and in CI              |
+| First start from nothing, and a second start                             | `start-kreatorsub.cmd`                             | PASS                                           |
+| Containers with Redis, demo videos encoded inside them, playback checked | CI job `containers`                                | PASS                                           |
+| Database backup, restore and comparison                                  | `scripts/restore-drill.sh`, CI job `containers`    | PASS on Docker                                 |
+| Terraform format and validation                                          | CI job `infrastructure`                            | PASS. Never planned or applied                 |
+| Known holes in dependencies                                              | `pnpm audit --prod`                                | PASS. Two high advisories found and updated    |
+| Load, 50 people for 20 seconds                                           | `pnpm test:load 50 20` with limits raised          | 24,219 replies, none failed. 95% under 61 ms   |
+| Razorpay sandbox                                                         | none                                               | BLOCKED: needs the owner's test keys           |
+| CloudFront, S3 and AWS for real                                          | none                                               | BLOCKED: needs an account and approval         |
+| Safari, iPhone, Android devices                                          | none                                               | NOT RUN                                        |
+| Outside security test                                                    | none                                               | NOT RUN                                        |
 
 The load figure is for one computer serving itself with a tiny database. It is not a capacity estimate.
 
@@ -41,3 +43,4 @@ A generated 11 second 540×960 MP4 becomes two HLS sizes (360p, 540p) with clear
 3. Pressing down quickly in the feed swallowed presses.
 4. A paying member lost access between the period ending and the renewal event arriving.
 5. A job that failed very quickly could wait a minute for its retry when using Redis.
+6. Two packages used by the Prisma command-line tool had known high severity holes. Both were updated.
