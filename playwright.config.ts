@@ -6,7 +6,7 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 10_000 },
   workers: 2,
-  reporter: [['list']],
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   outputDir: '.data/e2e',
   use: {
     baseURL: process.env.E2E_URL ?? 'http://localhost:3000',

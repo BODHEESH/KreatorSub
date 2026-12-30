@@ -60,14 +60,21 @@ export function assertBalanced(lines: LedgerLine[]) {
 
 export type MembershipStatus = 'PENDING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELLED' | 'EXPIRED';
 
-/** Access follows the paid period. A failed renewal keeps access only for the grace period. */
+/**
+ * Access follows the paid period. A failed renewal keeps access for the grace period. A renewing member
+ * gets one extra day, because the provider's renewal event arrives after the old period has ended.
+ */
 export function isEntitled(
-  m: { status: MembershipStatus; currentPeriodEnd: Date | null } | null | undefined,
+  m:
+    | { status: MembershipStatus; currentPeriodEnd: Date | null; cancelAtPeriodEnd: boolean }
+    | null
+    | undefined,
   graceDays: number,
   now = new Date(),
 ): boolean {
   if (!m?.currentPeriodEnd) return false;
-  if (m.status === 'ACTIVE') return m.currentPeriodEnd > now;
+  if (m.status === 'ACTIVE')
+    return m.currentPeriodEnd.getTime() + (m.cancelAtPeriodEnd ? 0 : DAY_MS) > now.getTime();
   if (m.status === 'PAST_DUE') return m.currentPeriodEnd.getTime() + graceDays * DAY_MS > now.getTime();
   return false;
 }

@@ -194,7 +194,7 @@ describe('watching', () => {
 
     await api.db.membership.update({
       where: { id: p.membershipId },
-      data: { currentPeriodEnd: new Date(Date.now() - 1000) },
+      data: { currentPeriodEnd: new Date(Date.now() - 2 * 86_400_000) },
     });
     expect((await fan.get(`/videos/${id}/playback`)).status).toBe(403);
   });

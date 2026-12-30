@@ -21,7 +21,7 @@ export class CardService {
       getSettings(this.core.db),
       this.core.db.membership.findMany({
         where: { userId, creatorId: { in: creatorIds }, status: { in: ['ACTIVE', 'PAST_DUE'] } },
-        select: { creatorId: true, status: true, currentPeriodEnd: true },
+        select: { creatorId: true, status: true, currentPeriodEnd: true, cancelAtPeriodEnd: true },
       }),
     ]);
     return new Set(rows.filter((m) => isEntitled(m, settings.graceDays)).map((m) => m.creatorId));

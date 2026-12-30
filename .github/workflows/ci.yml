@@ -71,6 +71,8 @@ jobs:
           curl -fsS -c jar "http://localhost:3000/api/v1/videos/$id/playback" | tee play.json
           curl -fsS -b jar "http://localhost:3000$(jq -r .manifestUrl play.json)" | grep EXT-X-STREAM-INF
           test "$(docker compose exec -T api id -u)" != 0
+      - name: Back up the database and restore it
+        run: sh scripts/restore-drill.sh
       - if: failure()
         run: docker compose logs --tail 80
 

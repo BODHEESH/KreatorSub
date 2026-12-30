@@ -61,15 +61,18 @@ describe('entitlement', () => {
   const now = new Date('2027-03-10T00:00:00Z');
   const ends = (days: number) => new Date(now.getTime() + days * DAY_MS);
   it.each([
-    ['ACTIVE', 1, true],
-    ['ACTIVE', -1, false],
-    ['PAST_DUE', -2, true],
-    ['PAST_DUE', -4, false],
-    ['PENDING', 10, false],
-    ['CANCELLED', 10, false],
-    ['EXPIRED', 10, false],
-  ] as const)('%s with a period ending in %i days: %s', (status, days, expected) => {
-    expect(isEntitled({ status, currentPeriodEnd: ends(days) }, 3, now)).toBe(expected);
+    ['ACTIVE', false, 1, true],
+    ['ACTIVE', false, -0.5, true], // the renewal event is on its way
+    ['ACTIVE', false, -1.1, false],
+    ['ACTIVE', true, 1, true],
+    ['ACTIVE', true, -0.01, false],
+    ['PAST_DUE', false, -2, true],
+    ['PAST_DUE', false, -4, false],
+    ['PENDING', false, 10, false],
+    ['CANCELLED', false, 10, false],
+    ['EXPIRED', false, 10, false],
+  ] as const)('%s, cancelled=%s, period ends in %d days: %s', (status, cancelAtPeriodEnd, days, expected) => {
+    expect(isEntitled({ status, cancelAtPeriodEnd, currentPeriodEnd: ends(days) }, 3, now)).toBe(expected);
   });
   it('no membership means no access', () => expect(isEntitled(null, 3, now)).toBe(false));
 });

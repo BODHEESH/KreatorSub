@@ -7,17 +7,16 @@ import { useGet } from '@/lib/hooks';
 
 const KEY = '/admin/support';
 export default function SupportDesk() {
-  const q =
-    useGet<
-      {
-        id: string;
-        handle: string;
-        subject: string;
-        message: string;
-        reply: string | null;
-        createdAt: string;
-      }[]
-    >(KEY);
+  const q = useGet<
+    {
+      id: string;
+      handle: string;
+      subject: string;
+      message: string;
+      reply: string | null;
+      createdAt: string;
+    }[]
+  >(KEY);
   const client = useQueryClient();
   return (
     <div className="max-w-2xl">
