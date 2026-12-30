@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "build": "next build", "typecheck": "next typegen && tsc -p . --noEmit", "start": "next start" },
+  "scripts": {
+    "build": "next build",
+    "typecheck": "next typegen && tsc -p . --noEmit",
+    "start": "next start"
+  },
   "dependencies": {
     "@kreator/contracts": "workspace:*",
     "@tanstack/react-query": "5.109.0",

@@ -25,7 +25,11 @@ if (!existsSync(envFile)) {
   console.log('Created .env with fresh local secrets.');
 }
 process.loadEnvFile(envFile);
-const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: args.has('--dev') ? 'development' : 'production' };
+const env = {
+  ...process.env,
+  NEXT_TELEMETRY_DISABLED: '1',
+  NODE_ENV: args.has('--dev') ? 'development' : 'production',
+};
 
 const children = [];
 let stopping = false;
@@ -56,7 +60,11 @@ function run(cmd, argv, extra = {}) {
 
 function service(name, argv, cwd) {
   const p = spawn(process.execPath, argv, { cwd: join(root, cwd), env, stdio: ['ignore', 'pipe', 'pipe'] });
-  const print = (chunk) => String(chunk).split('\n').filter(Boolean).forEach((l) => console.log(`[${name}] ${l}`));
+  const print = (chunk) =>
+    String(chunk)
+      .split('\n')
+      .filter(Boolean)
+      .forEach((l) => console.log(`[${name}] ${l}`));
   p.stdout.on('data', print);
   p.stderr.on('data', print);
   p.on('exit', (code) => {
@@ -110,12 +118,28 @@ try {
     await run(join(root, 'apps/workers/dist/seed.js'), []);
     service('api', ['dist/main.js'], 'apps/api');
     service('worker', ['dist/main.js'], 'apps/workers');
-    service('web', ['node_modules/next/dist/bin/next', args.has('--dev') ? 'dev' : 'start', '-p', '3000'], 'apps/web');
-    for (let i = 0; i < 120 && !((await portOpen(3000)) && (await portOpen(Number(process.env.API_PORT ?? 4000)))); i++) {
+    service(
+      'web',
+      [
+        'node_modules/next/dist/bin/next',
+        args.has('--dev') ? 'dev' : 'start',
+        '-p',
+        '3000',
+        '-H',
+        '127.0.0.1',
+      ],
+      'apps/web',
+    );
+    for (
+      let i = 0;
+      i < 120 && !((await portOpen(3000)) && (await portOpen(Number(process.env.API_PORT ?? 4000))));
+      i++
+    ) {
       await new Promise((r) => setTimeout(r, 500));
     }
     console.log('\nReady: open http://localhost:3000   (Ctrl+C stops everything)\n');
-    if (args.has('--open') && process.platform === 'win32') spawn('cmd', ['/c', 'start', 'http://localhost:3000']);
+    if (args.has('--open') && process.platform === 'win32')
+      spawn('cmd', ['/c', 'start', 'http://localhost:3000']);
   }
 } catch (e) {
   console.error(e);

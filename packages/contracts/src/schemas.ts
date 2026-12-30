@@ -8,12 +8,34 @@ export const handle = z
   .regex(/^[a-z0-9](?:[a-z0-9._]{1,28})[a-z0-9]$/, 'Use 3 to 30 letters, numbers, dots or underscores');
 const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address'));
 const password = z.string().min(10, 'Use at least 10 characters').max(128);
-const code = z.string().trim().regex(/^\d{6}$/, 'Enter the 6 digit code');
+const code = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Enter the 6 digit code');
 const uuid = z.uuid();
 const paise = z.number().int().positive();
 
-export const CATEGORIES = ['Art', 'Comedy', 'Cooking', 'Dance', 'Education', 'Fitness', 'Lifestyle', 'Music', 'Tech', 'Travel'] as const;
-export const REPORT_REASONS = ['Spam or scam', 'Harassment', 'Nudity or sexual content', 'Violence', 'Copyright', 'Child safety', 'Something else'] as const;
+export const CATEGORIES = [
+  'Art',
+  'Comedy',
+  'Cooking',
+  'Dance',
+  'Education',
+  'Fitness',
+  'Lifestyle',
+  'Music',
+  'Tech',
+  'Travel',
+] as const;
+export const REPORT_REASONS = [
+  'Spam or scam',
+  'Harassment',
+  'Nudity or sexual content',
+  'Violence',
+  'Copyright',
+  'Child safety',
+  'Something else',
+] as const;
 
 export const RegisterBody = z.object({
   email,
@@ -43,16 +65,28 @@ export const CreatorApplyBody = z.object({
 export const UpdateCreatorBody = z
   .object({ displayName: text(60).min(1), bio: text(500), category: z.enum(CATEGORIES) })
   .partial();
-export const VerifyCreatorBody = z.object({ legalName: text(120).min(2), documentType: z.enum(['PAN', 'PASSPORT', 'DRIVING_LICENCE']), documentLast4: z.string().trim().regex(/^[A-Za-z0-9]{4}$/, 'Enter the last 4 characters') });
+export const VerifyCreatorBody = z.object({
+  legalName: text(120).min(2),
+  documentType: z.enum(['PAN', 'PASSPORT', 'DRIVING_LICENCE']),
+  documentLast4: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9]{4}$/, 'Enter the last 4 characters'),
+});
 export const PlanBody = z.object({
   name: text(40).min(1),
   description: text(300).default(''),
   pricePaise: paise.min(2_900, 'The lowest price is ₹29').max(1_000_000, 'The highest price is ₹10,000'),
 });
-export const UpdatePlanBody = z.object({ name: text(40).min(1), description: text(300), active: z.boolean() }).partial();
+export const UpdatePlanBody = z
+  .object({ name: text(40).min(1), description: text(300), active: z.boolean() })
+  .partial();
 export const PayoutAccountBody = z.object({
   holderName: text(120).min(2),
-  upiId: z.string().trim().regex(/^[\w.-]{2,64}@[A-Za-z]{2,32}$/, 'Enter a UPI ID such as name@bank'),
+  upiId: z
+    .string()
+    .trim()
+    .regex(/^[\w.-]{2,64}@[A-Za-z]{2,32}$/, 'Enter a UPI ID such as name@bank'),
 });
 export const PayoutBody = z.object({ amountPaise: paise.min(10_000, 'The lowest payout is ₹100') });
 
@@ -65,7 +99,9 @@ export const InitiateUploadBody = z.object({
   publishWhenReady: z.boolean().default(true),
 });
 export const CompleteUploadBody = z.object({ uploadId: uuid });
-export const UpdateVideoBody = z.object({ caption: text(2200), visibility: z.enum(['PUBLIC', 'PREMIUM']) }).partial();
+export const UpdateVideoBody = z
+  .object({ caption: text(2200), visibility: z.enum(['PUBLIC', 'PREMIUM']) })
+  .partial();
 export const CommentBody = z.object({ body: text(500).min(1, 'Write a comment first') });
 export const ReportBody = z.object({
   targetType: z.enum(['VIDEO', 'COMMENT', 'CREATOR']),
@@ -83,7 +119,10 @@ export const SupportBody = z.object({ subject: text(120).min(3), message: text(2
 export const CheckoutBody = z.object({ planId: uuid, idempotencyKey: z.string().min(8).max(100) });
 export const MockPayBody = z.object({ outcome: z.enum(['success', 'failure']) });
 
-export const PageQuery = z.object({ cursor: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(50).default(20) });
+export const PageQuery = z.object({
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
 export const FeedQuery = PageQuery.extend({
   scope: z.enum(['foryou', 'following']).default('foryou'),
   creator: handle.optional(),
@@ -97,12 +136,35 @@ const reason = text(500).min(3, 'Give a short reason');
 export const ReviewVideoBody = z.object({ decision: z.enum(['APPROVE', 'REJECT', 'REMOVE']), reason });
 export const ReviewReportBody = z.object({ decision: z.enum(['DISMISS', 'REMOVE_CONTENT']), reason });
 export const ReviewAppealBody = z.object({ decision: z.enum(['UPHOLD', 'REINSTATE']), reason });
-export const ReviewCreatorBody = z.object({ decision: z.enum(['APPROVE', 'REJECT', 'SUSPEND', 'VERIFY', 'REJECT_VERIFICATION']), reason });
+export const ReviewCreatorBody = z.object({
+  decision: z.enum(['APPROVE', 'REJECT', 'SUSPEND', 'VERIFY', 'REJECT_VERIFICATION']),
+  reason,
+});
 export const UserStatusBody = z.object({ status: z.enum(['ACTIVE', 'SUSPENDED']), reason });
-export const UserRolesBody = z.object({ roles: z.array(z.enum(['MODERATOR', 'FINANCE', 'ADMIN'])).max(3), reason });
-export const RefundBody = z.object({ amountPaise: paise, reason, idempotencyKey: z.string().min(8).max(100) });
-export const PayoutDecisionBody = z.object({ decision: z.enum(['APPROVE', 'REJECT', 'MARK_PAID']), reference: text(120).optional(), reason });
-export const SimulateBody = z.object({ event: z.enum(['renewal', 'renewal_failed', 'mandate_revoked', 'dispute_opened', 'dispute_won', 'dispute_lost']) });
+export const UserRolesBody = z.object({
+  roles: z.array(z.enum(['MODERATOR', 'FINANCE', 'ADMIN'])).max(3),
+  reason,
+});
+export const RefundBody = z.object({
+  amountPaise: paise,
+  reason,
+  idempotencyKey: z.string().min(8).max(100),
+});
+export const PayoutDecisionBody = z.object({
+  decision: z.enum(['APPROVE', 'REJECT', 'MARK_PAID']),
+  reference: text(120).optional(),
+  reason,
+});
+export const SimulateBody = z.object({
+  event: z.enum([
+    'renewal',
+    'renewal_failed',
+    'mandate_revoked',
+    'dispute_opened',
+    'dispute_won',
+    'dispute_lost',
+  ]),
+});
 export const ReconcileBody = z.object({ csv: z.string().max(500_000) });
 export const PartnershipBody = z.object({
   creatorId: uuid,
@@ -110,7 +172,9 @@ export const PartnershipBody = z.object({
   notes: text(2000).default(''),
   checklist: z.array(z.object({ label: text(120).min(1), done: z.boolean() })).max(30),
 });
-export const SettingsBody = z.object({ commissionBps: z.number().int().min(0).max(5000), graceDays: z.number().int().min(0).max(30) }).partial();
+export const SettingsBody = z
+  .object({ commissionBps: z.number().int().min(0).max(5000), graceDays: z.number().int().min(0).max(30) })
+  .partial();
 export const SupportReplyBody = z.object({ reply: text(2000).min(1) });
 
 /* ---- responses shared with the web app ---- */

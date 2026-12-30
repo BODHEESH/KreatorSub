@@ -36,7 +36,9 @@ export class S3Storage implements Storage {
   }
 
   async createUpload(key: string) {
-    const r = await this.client.send(new CreateMultipartUploadCommand({ Bucket: this.bucket('uploads'), Key: key }));
+    const r = await this.client.send(
+      new CreateMultipartUploadCommand({ Bucket: this.bucket('uploads'), Key: key }),
+    );
     return r.UploadId!;
   }
   async signParts(key: string, ref: string, sizeBytes: number) {
@@ -45,14 +47,21 @@ export class S3Storage implements Storage {
         number: i + 1,
         url: await getSignedUrl(
           this.client,
-          new UploadPartCommand({ Bucket: this.bucket('uploads'), Key: key, UploadId: ref, PartNumber: i + 1 }),
+          new UploadPartCommand({
+            Bucket: this.bucket('uploads'),
+            Key: key,
+            UploadId: ref,
+            PartNumber: i + 1,
+          }),
           { expiresIn: 6 * 3600 },
         ),
       })),
     );
   }
   private async parts(key: string, ref: string) {
-    const r = await this.client.send(new ListPartsCommand({ Bucket: this.bucket('uploads'), Key: key, UploadId: ref }));
+    const r = await this.client.send(
+      new ListPartsCommand({ Bucket: this.bucket('uploads'), Key: key, UploadId: ref }),
+    );
     return r.Parts ?? []; // 250 MB in 8 MB parts is far below the 1000 per page limit
   }
   async listParts(key: string, ref: string) {
@@ -73,7 +82,9 @@ export class S3Storage implements Storage {
     return head.ContentLength ?? 0;
   }
   async signSmallPut(key: string) {
-    return getSignedUrl(this.client, new PutObjectCommand({ Bucket: this.bucket('uploads'), Key: key }), { expiresIn: 600 });
+    return getSignedUrl(this.client, new PutObjectCommand({ Bucket: this.bucket('uploads'), Key: key }), {
+      expiresIn: 600,
+    });
   }
   async readSmall(bucket: Bucket, key: string, maxBytes: number) {
     const r = await this.client.send(new GetObjectCommand({ Bucket: this.bucket(bucket), Key: key }));
@@ -114,7 +125,10 @@ export class S3Storage implements Storage {
       const page = await this.client.send(new ListObjectsV2Command({ Bucket, Prefix: prefix }));
       if (!page.Contents?.length) return;
       await this.client.send(
-        new DeleteObjectsCommand({ Bucket, Delete: { Objects: page.Contents.map((o) => ({ Key: o.Key! })) } }),
+        new DeleteObjectsCommand({
+          Bucket,
+          Delete: { Objects: page.Contents.map((o) => ({ Key: o.Key! })) },
+        }),
       );
       if (!page.IsTruncated) return;
     }

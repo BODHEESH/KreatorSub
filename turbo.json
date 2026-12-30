@@ -1,8 +1,18 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalEnv": ["API_INTERNAL_URL", "NODE_ENV"],
+  "globalEnv": [
+    "API_INTERNAL_URL",
+    "NODE_ENV",
+    "NEXT_STANDALONE",
+    "CLOUDFRONT_DOMAIN",
+    "S3_UPLOAD_BUCKET",
+    "AWS_REGION"
+  ],
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "src/generated/**", ".next/**", "!.next/cache/**"] },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "src/generated/**", ".next/**", "!.next/cache/**"]
+    },
     "typecheck": { "dependsOn": ["^build"] }
   }
 }

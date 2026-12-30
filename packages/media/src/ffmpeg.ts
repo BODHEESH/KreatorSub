@@ -5,7 +5,12 @@ import { join } from 'node:path';
 /** A problem with the file itself. Retrying cannot help, and the message is safe to show. */
 export class RejectedMedia extends Error {}
 
-export function run(cmd: 'ffmpeg' | 'ffprobe', args: string[], timeoutMs = 15 * 60_000, cwd?: string): Promise<string> {
+export function run(
+  cmd: 'ffmpeg' | 'ffprobe',
+  args: string[],
+  timeoutMs = 15 * 60_000,
+  cwd?: string,
+): Promise<string> {
   return new Promise((done, fail) => {
     const p = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let out = '';
@@ -64,11 +69,16 @@ interface ProbeStream {
 }
 
 export async function inspectSource(file: string, limits = DEFAULT_LIMITS): Promise<SourceInfo> {
-  if (!(await sniffContainer(file))) throw new RejectedMedia('This is not an MP4 or MOV video. Export it as MP4 and try again.');
+  if (!(await sniffContainer(file)))
+    throw new RejectedMedia('This is not an MP4 or MOV video. Export it as MP4 and try again.');
   let probe: { streams: ProbeStream[]; format: { duration?: string } };
   try {
     probe = JSON.parse(
-      await run('ffprobe', ['-v', 'error', ...SAFE_INPUT, '-show_streams', '-show_format', '-of', 'json', file], 60_000),
+      await run(
+        'ffprobe',
+        ['-v', 'error', ...SAFE_INPUT, '-show_streams', '-show_format', '-of', 'json', file],
+        60_000,
+      ),
     );
   } catch {
     throw new RejectedMedia('The video file is damaged and cannot be read. Export it again and re-upload.');
@@ -76,21 +86,42 @@ export async function inspectSource(file: string, limits = DEFAULT_LIMITS): Prom
   const video = probe.streams?.find((s) => s.codec_type === 'video');
   const audio = probe.streams?.find((s) => s.codec_type === 'audio');
   if (!video?.width || !video.height) throw new RejectedMedia('The file has no video track.');
-  if (!VIDEO_CODECS.has(video.codec_name)) throw new RejectedMedia(`The video codec "${video.codec_name}" is not supported. Use H.264.`);
-  if (audio && !AUDIO_CODECS.has(audio.codec_name)) throw new RejectedMedia(`The audio codec "${audio.codec_name}" is not supported. Use AAC.`);
+  if (!VIDEO_CODECS.has(video.codec_name))
+    throw new RejectedMedia(`The video codec "${video.codec_name}" is not supported. Use H.264.`);
+  if (audio && !AUDIO_CODECS.has(audio.codec_name))
+    throw new RejectedMedia(`The audio codec "${audio.codec_name}" is not supported. Use AAC.`);
 
   const rotation = Math.abs(video.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? 0) % 180;
   const [width, height] = rotation === 90 ? [video.height, video.width] : [video.width, video.height];
   const duration = Number(probe.format.duration);
-  if (!Number.isFinite(duration)) throw new RejectedMedia('The video length could not be read. Export it again and re-upload.');
-  if (duration < limits.minSec - 0.1) throw new RejectedMedia(`The video is ${duration.toFixed(1)} seconds long. Reels must be at least ${limits.minSec} seconds.`);
-  if (duration > limits.maxSec + 0.5) throw new RejectedMedia(`The video is ${Math.round(duration)} seconds long. Reels can be up to ${limits.maxSec} seconds.`);
+  if (!Number.isFinite(duration))
+    throw new RejectedMedia('The video length could not be read. Export it again and re-upload.');
+  if (duration < limits.minSec - 0.1)
+    throw new RejectedMedia(
+      `The video is ${duration.toFixed(1)} seconds long. Reels must be at least ${limits.minSec} seconds.`,
+    );
+  if (duration > limits.maxSec + 0.5)
+    throw new RejectedMedia(
+      `The video is ${Math.round(duration)} seconds long. Reels can be up to ${limits.maxSec} seconds.`,
+    );
   const ratio = width / height;
-  if (ratio < 0.5 || ratio > 0.6) throw new RejectedMedia(`The video is ${width}×${height}. Reels must be portrait 9:16, such as 1080×1920.`);
-  if (width > limits.maxWidth || height > limits.maxHeight) throw new RejectedMedia(`The video is ${width}×${height}. Export it at ${limits.maxWidth}×${limits.maxHeight} or smaller.`);
+  if (ratio < 0.5 || ratio > 0.6)
+    throw new RejectedMedia(
+      `The video is ${width}×${height}. Reels must be portrait 9:16, such as 1080×1920.`,
+    );
+  if (width > limits.maxWidth || height > limits.maxHeight)
+    throw new RejectedMedia(
+      `The video is ${width}×${height}. Export it at ${limits.maxWidth}×${limits.maxHeight} or smaller.`,
+    );
   if (width < 180) throw new RejectedMedia(`The video is only ${width} pixels wide. Use at least 360×640.`);
   const [n = 30, d = 1] = (video.avg_frame_rate ?? '30/1').split('/').map(Number);
-  return { width, height, durationMs: Math.round(duration * 1000), hasAudio: Boolean(audio), fps: d ? n / d : 30 };
+  return {
+    width,
+    height,
+    durationMs: Math.round(duration * 1000),
+    hasAudio: Boolean(audio),
+    fps: d ? n / d : 30,
+  };
 }
 
 export interface Rendition {
@@ -102,24 +133,66 @@ export interface Rendition {
 const SEGMENT_SECONDS = 4;
 
 /** One ffmpeg pass for every rendition, with keyframes on the same clock so players can switch. */
-export async function transcodeHls(file: string, outDir: string, info: SourceInfo, renditions: Rendition[], threads = 0) {
+export async function transcodeHls(
+  file: string,
+  outDir: string,
+  info: SourceInfo,
+  renditions: Rendition[],
+  threads = 0,
+) {
   const fps = Math.min(30, info.fps || 30);
   const split = renditions.map((_, i) => `[s${i}]`).join('');
-  const scales = renditions.map((r, i) => `[s${i}]scale=${r.width}:${r.height}:flags=lanczos,setsar=1[v${i}]`);
+  const scales = renditions.map(
+    (r, i) => `[s${i}]scale=${r.width}:${r.height}:flags=lanczos,setsar=1[v${i}]`,
+  );
   const args = ['-y', '-v', 'error', ...SAFE_INPUT, '-i', file];
   if (!info.hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
-  args.push('-filter_complex', [`[0:v:0]fps=${fps},format=yuv420p,split=${renditions.length}${split}`, ...scales].join(';'));
+  args.push(
+    '-filter_complex',
+    [`[0:v:0]fps=${fps},format=yuv420p,split=${renditions.length}${split}`, ...scales].join(';'),
+  );
   renditions.forEach((r, i) => {
     args.push('-map', `[v${i}]`, '-map', info.hasAudio ? '0:a:0' : '1:a:0');
-    args.push(`-b:v:${i}`, `${r.kbps}k`, `-maxrate:v:${i}`, `${Math.round(r.kbps * 1.2)}k`, `-bufsize:v:${i}`, `${r.kbps * 2}k`);
+    args.push(
+      `-b:v:${i}`,
+      `${r.kbps}k`,
+      `-maxrate:v:${i}`,
+      `${Math.round(r.kbps * 1.2)}k`,
+      `-bufsize:v:${i}`,
+      `${r.kbps * 2}k`,
+    );
   });
   args.push(
     ...['-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-sc_threshold', '0'],
-    ...['-force_key_frames', 'expr:gte(t,n_forced*2)', '-c:a', 'aac', '-b:a', '96k', '-ac', '2', '-ar', '48000'],
+    ...[
+      '-force_key_frames',
+      'expr:gte(t,n_forced*2)',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '96k',
+      '-ac',
+      '2',
+      '-ar',
+      '48000',
+    ],
     ...['-t', String(info.durationMs / 1000), '-map_metadata', '-1', '-threads', String(threads)],
-    ...['-f', 'hls', '-hls_time', String(SEGMENT_SECONDS), '-hls_playlist_type', 'vod', '-hls_flags', 'independent_segments'],
+    ...[
+      '-f',
+      'hls',
+      '-hls_time',
+      String(SEGMENT_SECONDS),
+      '-hls_playlist_type',
+      'vod',
+      '-hls_flags',
+      'independent_segments',
+    ],
     ...['-hls_segment_filename', '%v/seg_%03d.ts', '-master_pl_name', 'master.m3u8'],
-    ...['-var_stream_map', renditions.map((r, i) => `v:${i},a:${i},name:${r.name}`).join(' '), '%v/index.m3u8'],
+    ...[
+      '-var_stream_map',
+      renditions.map((r, i) => `v:${i},a:${i},name:${r.name}`).join(' '),
+      '%v/index.m3u8',
+    ],
   );
   await run('ffmpeg', args, undefined, outDir);
 }
@@ -139,27 +212,42 @@ export async function makePosters(file: string, outDir: string, info: SourceInfo
 /** Refuse to publish output that a player could choke on. */
 export async function verifyHls(dir: string, info: SourceInfo, renditions: Rendition[]) {
   const master = await readFile(join(dir, 'master.m3u8'), 'utf8');
-  const variants = master.split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.trim());
-  if (variants.length !== renditions.length) throw new Error(`master playlist lists ${variants.length} of ${renditions.length} renditions`);
+  const variants = master
+    .split('\n')
+    .filter((l) => l && !l.startsWith('#'))
+    .map((l) => l.trim());
+  if (variants.length !== renditions.length)
+    throw new Error(`master playlist lists ${variants.length} of ${renditions.length} renditions`);
   const timelines: string[] = [];
   for (const r of renditions) {
-    if (!variants.includes(`${r.name}/index.m3u8`)) throw new Error(`${r.name} is missing from the master playlist`);
+    if (!variants.includes(`${r.name}/index.m3u8`))
+      throw new Error(`${r.name} is missing from the master playlist`);
     const text = await readFile(join(dir, r.name, 'index.m3u8'), 'utf8');
     if (!text.includes('#EXT-X-ENDLIST')) throw new Error(`${r.name} playlist is not finished`);
     const lengths = [...text.matchAll(/#EXTINF:([\d.]+)/g)].map((m) => Number(m[1]));
     const segments = text.split('\n').filter((l) => l.trim().endsWith('.ts'));
     const onDisk = (await readdir(join(dir, r.name))).filter((f) => f.endsWith('.ts'));
-    if (!segments.length || segments.length !== onDisk.length) throw new Error(`${r.name} has missing segments`);
-    for (const s of segments) if ((await stat(join(dir, r.name, s.trim()))).size === 0) throw new Error(`${r.name} has an empty segment`);
+    if (!segments.length || segments.length !== onDisk.length)
+      throw new Error(`${r.name} has missing segments`);
+    for (const s of segments)
+      if ((await stat(join(dir, r.name, s.trim()))).size === 0)
+        throw new Error(`${r.name} has an empty segment`);
     const total = lengths.reduce((a, b) => a + b, 0) * 1000;
-    if (Math.abs(total - info.durationMs) > 1000) throw new Error(`${r.name} lasts ${total}ms, expected ${info.durationMs}ms`);
+    if (Math.abs(total - info.durationMs) > 1000)
+      throw new Error(`${r.name} lasts ${total}ms, expected ${info.durationMs}ms`);
     timelines.push(lengths.map((n) => n.toFixed(1)).join(','));
     const probe = JSON.parse(
-      await run('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', join(dir, r.name, segments[0]!.trim())], 60_000),
+      await run(
+        'ffprobe',
+        ['-v', 'error', '-show_streams', '-of', 'json', join(dir, r.name, segments[0]!.trim())],
+        60_000,
+      ),
     ) as { streams: ProbeStream[] };
     const v = probe.streams.find((s) => s.codec_type === 'video');
-    if (v?.width !== r.width || v.height !== r.height) throw new Error(`${r.name} is ${v?.width}x${v?.height}, expected ${r.width}x${r.height}`);
+    if (v?.width !== r.width || v.height !== r.height)
+      throw new Error(`${r.name} is ${v?.width}x${v?.height}, expected ${r.width}x${r.height}`);
     if (!probe.streams.some((s) => s.codec_type === 'audio')) throw new Error(`${r.name} has no audio track`);
   }
-  if (new Set(timelines).size !== 1) throw new Error('renditions are not aligned, so quality switching would stutter');
+  if (new Set(timelines).size !== 1)
+    throw new Error('renditions are not aligned, so quality switching would stutter');
 }

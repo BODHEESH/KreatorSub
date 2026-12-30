@@ -7,7 +7,11 @@ export type Db = PrismaClient;
 export type Tx = Prisma.TransactionClient;
 
 export function createDb(url: string, max = 15): Db {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url, max }) });
+  // The adapter sends and reads times without a zone, so the session has to be UTC. With any other
+  // server zone, stored times drift from the database's own now() and job leases stop working.
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, max, options: '-c timezone=UTC' }),
+  });
 }
 
 export function isUniqueViolation(e: unknown): boolean {
@@ -19,7 +23,13 @@ export async function lockKey(tx: Tx, key: string) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
 }
 
-export async function enqueue(tx: Tx, kind: string, dedupeKey: string, payload: Prisma.InputJsonObject, runAt?: Date) {
+export async function enqueue(
+  tx: Tx,
+  kind: string,
+  dedupeKey: string,
+  payload: Prisma.InputJsonObject,
+  runAt?: Date,
+) {
   await tx.job.createMany({ data: [{ kind, dedupeKey, payload, runAt }], skipDuplicates: true });
 }
 
@@ -29,7 +39,13 @@ export async function notify(tx: Tx, userId: string, type: string, title: string
 
 export async function audit(
   tx: Tx,
-  entry: { actorId?: string | null; action: string; resource: string; detail?: Prisma.InputJsonObject; correlationId?: string },
+  entry: {
+    actorId?: string | null;
+    action: string;
+    resource: string;
+    detail?: Prisma.InputJsonObject;
+    correlationId?: string;
+  },
 ) {
   await tx.auditLog.create({ data: { ...entry, detail: entry.detail ?? {} } });
 }

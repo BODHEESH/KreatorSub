@@ -23,7 +23,10 @@ const passwordHash = () => {
 
 const CREATORS = [
   {
-    slug: 'meera.moves', name: 'Meera Nair', category: 'Dance', colors: ['0xff3d81', '0x5b2bff', '0xffb21a'],
+    slug: 'meera.moves',
+    name: 'Meera Nair',
+    category: 'Dance',
+    colors: ['0xff3d81', '0x5b2bff', '0xffb21a'],
     bio: 'Mohiniyattam with a modern floor. New routines every Friday.',
     plans: [['Studio pass', 'Every premium routine, plus slow-motion breakdowns.', 19900]] as const,
     reels: [
@@ -33,17 +36,30 @@ const CREATORS = [
     ] as const,
   },
   {
-    slug: 'kabir.cooks', name: 'Kabir Anand', category: 'Cooking', colors: ['0xff7a00', '0xb3001b', '0xffe08a'],
+    slug: 'kabir.cooks',
+    name: 'Kabir Anand',
+    category: 'Cooking',
+    colors: ['0xff7a00', '0xb3001b', '0xffe08a'],
     bio: 'Home cooking from a very small kitchen in Kochi.',
-    plans: [['Recipe club', 'Full recipes and one live-tested dish a week.', 9900], ['Kitchen table', 'Everything in Recipe club, plus menu plans.', 29900]] as const,
+    plans: [
+      ['Recipe club', 'Full recipes and one live-tested dish a week.', 9900],
+      ['Kitchen table', 'Everything in Recipe club, plus menu plans.', 29900],
+    ] as const,
     reels: [
-      ['Coconut oil goes in only when the pan stops arguing', 'life=mold=12:ratio=0.18:death_color=#7a1500:life_color=#ffb14d:mold_color=#3b0a00', false],
+      [
+        'Coconut oil goes in only when the pan stops arguing',
+        'life=mold=12:ratio=0.18:death_color=#7a1500:life_color=#ffb14d:mold_color=#3b0a00',
+        false,
+      ],
       ['My grandmother’s fish curry, start to finish', 'gradients=type=linear:speed=0.04', true],
       ['Three ways to rescue over-salted dal', 'cellauto=rule=110:scroll=1', false],
     ] as const,
   },
   {
-    slug: 'anu.codes', name: 'Anu Thomas', category: 'Tech', colors: ['0x00c2a8', '0x003c8f', '0xb8fff2'],
+    slug: 'anu.codes',
+    name: 'Anu Thomas',
+    category: 'Tech',
+    colors: ['0x00c2a8', '0x003c8f', '0xb8fff2'],
     bio: 'Small programs, explained properly. Malayalam and English.',
     plans: [['Source access', 'Code for every reel and the long explanations.', 14900]] as const,
     reels: [
@@ -53,7 +69,10 @@ const CREATORS = [
     ] as const,
   },
   {
-    slug: 'the.slow.rower', name: 'Farhan Qureshi', category: 'Fitness', colors: ['0x1fa2ff', '0x0b1d51', '0xffffff'],
+    slug: 'the.slow.rower',
+    name: 'Farhan Qureshi',
+    category: 'Fitness',
+    colors: ['0x1fa2ff', '0x0b1d51', '0xffffff'],
     bio: 'Rowing, mobility and getting up early. No shouting.',
     plans: [['Crew', 'Weekly plans and form checks.', 24900]] as const,
     reels: [
@@ -67,7 +86,12 @@ const CREATORS = [
 async function user(email: string, handle: string, displayName: string, roles: Role[] = []) {
   return db.user.create({
     data: {
-      email, handle, displayName, roles, passwordHash: passwordHash(), emailVerifiedAt: new Date(),
+      email,
+      handle,
+      displayName,
+      roles,
+      passwordHash: passwordHash(),
+      emailVerifiedAt: new Date(),
       consents: { create: { kind: 'demo-account', version: 'local' } },
     },
   });
@@ -79,38 +103,94 @@ async function makeSource(file: string, source: string, colors: string[], size: 
   const coarse = name === 'life' || name === 'cellauto';
   const extra = name === 'gradients' ? `:c0=${colors[0]}:c1=${colors[1]}:c2=${colors[2]}:nb_colors=3` : '';
   const video = `${name}=s=${coarse ? '90x160' : size}:r=30:${options}${extra}`;
-  const tint = name === 'gradients' || name === 'life' ? '' : `,format=gray,format=rgb24,colorize=hue=${tone % 360}:saturation=0.7:lightness=0.45:mix=0.6`;
+  const tint =
+    name === 'gradients' || name === 'life'
+      ? ''
+      : `,format=gray,format=rgb24,colorize=hue=${tone % 360}:saturation=0.7:lightness=0.45:mix=0.6`;
   const chord = [tone, tone * 1.25, tone * 1.5].map((f) => `0.08*sin(2*PI*${f}*t)`).join('+');
   await run('ffmpeg', [
-    ...['-y', '-v', 'error', '-f', 'lavfi', '-i', video, '-f', 'lavfi', '-i', `aevalsrc='(${chord})*(0.6+0.4*sin(2*PI*0.5*t))':s=48000`],
-    ...['-t', '12', '-vf', `scale=${size.replace('x', ':')}${coarse ? ':flags=neighbor' : ''}${tint},format=yuv420p`],
-    ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-movflags', '+faststart', file],
+    ...[
+      '-y',
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      video,
+      '-f',
+      'lavfi',
+      '-i',
+      `aevalsrc='(${chord})*(0.6+0.4*sin(2*PI*0.5*t))':s=48000`,
+    ],
+    ...[
+      '-t',
+      '12',
+      '-vf',
+      `scale=${size.replace('x', ':')}${coarse ? ':flags=neighbor' : ''}${tint},format=yuv420p`,
+    ],
+    ...[
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '20',
+      '-c:a',
+      'aac',
+      '-movflags',
+      '+faststart',
+      file,
+    ],
   ]);
 }
 
 async function main() {
   if (await db.user.findUnique({ where: { email: 'viewer@demo.local' } })) return;
-  console.log('Creating demo accounts and generating 12 short videos. This runs once and takes a minute or so.');
+  console.log(
+    'Creating demo accounts and generating 12 short videos. This runs once and takes a minute or so.',
+  );
   const work = await mkdtemp(join(tmpdir(), 'kreator-seed-'));
   try {
     await user('admin@demo.local', 'demo.admin', 'Demo Admin', ['ADMIN', 'MODERATOR', 'FINANCE']);
     await user('moderator@demo.local', 'demo.moderator', 'Demo Moderator', ['MODERATOR']);
     await user('finance@demo.local', 'demo.finance', 'Demo Finance', ['FINANCE']);
     const fans = [];
-    for (const [i, name] of ['Riya', 'Joel', 'Sana'].entries()) fans.push(await user(`fan${i + 1}@demo.local`, `demo.fan${i + 1}`, name));
+    for (const [i, name] of ['Riya', 'Joel', 'Sana'].entries())
+      fans.push(await user(`fan${i + 1}@demo.local`, `demo.fan${i + 1}`, name));
 
     const jobs: { order: number; videoId: string; make: () => Promise<void> }[] = [];
     for (const [ci, c] of CREATORS.entries()) {
       const owner = await user(`${c.slug.replaceAll('.', '-')}@demo.local`, c.slug, c.name, ['CREATOR']);
       const avatar = join(work, `${c.slug}.webp`);
-      await run('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `gradients=s=256x256:type=radial:nb_colors=3:c0=${c.colors[2]}:c1=${c.colors[0]}:c2=${c.colors[1]}`, '-frames:v', '1', '-c:v', 'libwebp', avatar]);
+      await run('ffmpeg', [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        `gradients=s=256x256:type=radial:nb_colors=3:c0=${c.colors[2]}:c1=${c.colors[0]}:c2=${c.colors[1]}`,
+        '-frames:v',
+        '1',
+        '-c:v',
+        'libwebp',
+        avatar,
+      ]);
       const avatarKey = `avatars/${owner.id}/${randomUUID()}.webp`;
       await storage.putBuffer('media', avatarKey, await readFile(avatar), 'image/webp');
       await db.user.update({ where: { id: owner.id }, data: { avatarKey, bio: c.bio } });
       const creator = await db.creator.create({
         data: {
-          userId: owner.id, slug: c.slug, displayName: c.name, bio: c.bio, category: c.category, status: 'APPROVED', verification: ci < 2 ? 'VERIFIED' : 'UNVERIFIED',
-          plans: { create: c.plans.map(([name, description, pricePaise]) => ({ name, description, pricePaise })) },
+          userId: owner.id,
+          slug: c.slug,
+          displayName: c.name,
+          bio: c.bio,
+          category: c.category,
+          status: 'APPROVED',
+          verification: ci < 2 ? 'VERIFIED' : 'UNVERIFIED',
+          plans: {
+            create: c.plans.map(([name, description, pricePaise]) => ({ name, description, pricePaise })),
+          },
         },
         include: { plans: true },
       });
@@ -127,25 +207,51 @@ async function main() {
         await db.$transaction(async (tx) => {
           const m = await tx.membership.create({
             data: {
-              userId: fan.id, creatorId: creator.id, planId: plan.id, status: 'ACTIVE', pricePaise: plan.pricePaise, commissionBps: DEFAULT_SETTINGS.commissionBps,
-              currentPeriodStart: at, currentPeriodEnd: addMonth(at), createdAt: at,
-              mandate: { create: { provider: 'mock', providerRef: `mock_mandate_${randomUUID()}`, status: 'ACTIVE' } },
+              userId: fan.id,
+              creatorId: creator.id,
+              planId: plan.id,
+              status: 'ACTIVE',
+              pricePaise: plan.pricePaise,
+              commissionBps: DEFAULT_SETTINGS.commissionBps,
+              currentPeriodStart: at,
+              currentPeriodEnd: addMonth(at),
+              createdAt: at,
+              mandate: {
+                create: { provider: 'mock', providerRef: `mock_mandate_${randomUUID()}`, status: 'ACTIVE' },
+              },
             },
           });
           const p = await tx.payment.create({
             data: {
-              membershipId: m.id, userId: fan.id, creatorId: creator.id, provider: 'mock', providerPaymentId: `mock_pay_${randomUUID()}`, status: 'CAPTURED',
-              amountPaise: plan.pricePaise, feePaise, feeTaxPaise, commissionPaise: split.commissionPaise, creatorPaise: split.creatorPaise, capturedAt: at, createdAt: at,
+              membershipId: m.id,
+              userId: fan.id,
+              creatorId: creator.id,
+              provider: 'mock',
+              providerPaymentId: `mock_pay_${randomUUID()}`,
+              status: 'CAPTURED',
+              amountPaise: plan.pricePaise,
+              feePaise,
+              feeTaxPaise,
+              commissionPaise: split.commissionPaise,
+              creatorPaise: split.creatorPaise,
+              capturedAt: at,
+              createdAt: at,
             },
           });
           await postLedger(tx, {
-            kind: 'charge', reference: p.id, description: `Membership payment to ${c.name}`,
+            kind: 'charge',
+            reference: p.id,
+            description: `Membership payment to ${c.name}`,
             lines: [
               { account: ACCOUNTS.clearing, debit: plan.pricePaise - feePaise - feeTaxPaise },
               { account: ACCOUNTS.fees, debit: feePaise },
               { account: ACCOUNTS.feeTax, debit: feeTaxPaise },
               { account: ACCOUNTS.commission, credit: split.commissionPaise },
-              { account: ACCOUNTS.creatorPayable(creator.id), creatorId: creator.id, credit: split.creatorPaise },
+              {
+                account: ACCOUNTS.creatorPayable(creator.id),
+                creatorId: creator.id,
+                credit: split.creatorPaise,
+              },
             ],
           });
         });
@@ -154,17 +260,41 @@ async function main() {
       for (const [ri, [caption, source, premium]] of c.reels.entries()) {
         const id = randomUUID();
         const key = `uploads/${creator.id}/${id}/source`;
-        const video = await db.video.create({ data: { creatorId: creator.id, caption, visibility: premium ? 'PREMIUM' : 'PUBLIC', state: 'UPLOADING' } });
+        const video = await db.video.create({
+          data: {
+            creatorId: creator.id,
+            caption,
+            visibility: premium ? 'PREMIUM' : 'PUBLIC',
+            state: 'UPLOADING',
+          },
+        });
         jobs.push({
           order: ri * CREATORS.length + ci,
           videoId: video.id,
           make: async () => {
             const file = join(work, `${id}.mp4`);
-            await makeSource(file, source, c.colors, ri === 0 ? '1080x1920' : '720x1280', 130 + ci * 40 + ri * 25);
+            await makeSource(
+              file,
+              source,
+              c.colors,
+              ri === 0 ? '1080x1920' : '720x1280',
+              130 + ci * 40 + ri * 25,
+            );
             const bytes = await readFile(file);
             await storage.putFile('uploads', key, file, 'video/mp4');
             await db.videoUpload.create({
-              data: { id, videoId: video.id, key, storageRef: 'local', fileName: 'demo.mp4', sizeBytes: (await stat(file)).size, sha256: createHash('sha256').update(bytes).digest('hex'), status: 'COMPLETED', completedAt: new Date(), expiresAt: new Date() },
+              data: {
+                id,
+                videoId: video.id,
+                key,
+                storageRef: 'local',
+                fileName: 'demo.mp4',
+                sizeBytes: (await stat(file)).size,
+                sha256: createHash('sha256').update(bytes).digest('hex'),
+                status: 'COMPLETED',
+                completedAt: new Date(),
+                expiresAt: new Date(),
+              },
             });
             await db.video.update({ where: { id: video.id }, data: { state: 'PROCESSING' } });
             await processVideo(db, storage, video.id, 4);
@@ -176,8 +306,16 @@ async function main() {
     }
     // Three encodes at a time keeps the computer responsive.
     const queue = [...jobs];
-    await Promise.all(Array.from({ length: 3 }, async () => { for (let j = queue.shift(); j; j = queue.shift()) await j.make(); }));
-    for (const j of jobs) await db.video.update({ where: { id: j.videoId }, data: { moderation: 'APPROVED', publishedAt: new Date(Date.now() - j.order * 3_600_000) } });
+    await Promise.all(
+      Array.from({ length: 3 }, async () => {
+        for (let j = queue.shift(); j; j = queue.shift()) await j.make();
+      }),
+    );
+    for (const j of jobs)
+      await db.video.update({
+        where: { id: j.videoId },
+        data: { moderation: 'APPROVED', publishedAt: new Date(Date.now() - j.order * 3_600_000) },
+      });
     await db.notification.deleteMany({});
     // Last, because its presence marks the demo data as complete.
     await user('viewer@demo.local', 'demo.viewer', 'Demo Viewer');

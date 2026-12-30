@@ -2,7 +2,8 @@
 export const DAY_MS = 86_400_000;
 
 function assertPaise(value: number, name: string) {
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${name} must be a non-negative integer (paise)`);
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new Error(`${name} must be a non-negative integer (paise)`);
 }
 
 export interface ChargeSplit {

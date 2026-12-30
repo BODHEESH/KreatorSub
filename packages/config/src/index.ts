@@ -3,7 +3,10 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 
 const flag = z.enum(['true', 'false']).transform((v) => v === 'true');
-const optional = z.string().optional().transform((v) => v || undefined);
+const optional = z
+  .string()
+  .optional()
+  .transform((v) => v || undefined);
 const secret = z.string().min(32, 'must be at least 32 characters');
 
 const schema = z
@@ -70,7 +73,8 @@ const schema = z
     if (c.APP_ENV === 'production') {
       if (c.PAYMENT_PROVIDER === 'mock') refuse('PAYMENT_PROVIDER', 'cannot be mock in production');
       if (c.STORAGE_DRIVER === 'local') refuse('STORAGE_DRIVER', 'cannot be local in production');
-      if (c.MAIL_DRIVER === 'mailbox') refuse('MAIL_DRIVER', 'needs a real provider in production (not implemented yet)');
+      if (c.MAIL_DRIVER === 'mailbox')
+        refuse('MAIL_DRIVER', 'needs a real provider in production (not implemented yet)');
       if (!c.ADMIN_MFA_REQUIRED) refuse('ADMIN_MFA_REQUIRED', 'cannot be false in production');
       if (!c.WEB_ORIGIN.startsWith('https://')) refuse('WEB_ORIGIN', 'must use https in production');
     }

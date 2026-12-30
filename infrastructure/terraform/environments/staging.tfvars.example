@@ -1,0 +1,10 @@
+# Copy to staging.tfvars and fill in. Applying this creates billable AWS resources.
+environment           = "staging"
+domain                = "app.staging.example.com"
+media_domain          = "media.staging.example.com"
+app_certificate_arn   = "arn:aws:acm:ap-south-1:000000000000:certificate/replace-me"
+media_certificate_arn = "arn:aws:acm:us-east-1:000000000000:certificate/replace-me"
+cloudfront_public_key = "replace-me"
+image_tag             = "replace-me"
+alarm_email           = "ops@example.com"
+desired_count         = { api = 1, web = 1, worker = 1 }

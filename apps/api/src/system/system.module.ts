@@ -40,11 +40,15 @@ class LocalController {
     return this.core.storage;
   }
 
-  @NoCsrf() @HttpCode(200) @Put('local-storage/upload')
+  @NoCsrf()
+  @HttpCode(200)
+  @Put('local-storage/upload')
   async upload(@Req() req: AppRequest, @Query() q: Record<string, string>) {
-    const ok = await this.storage.receive({ key: String(q.key), part: Number(q.part), exp: Number(q.exp), sig: String(q.sig) }, req).catch(() => {
-      throw new AppError(400, 'UPLOAD_FAILED', 'That part could not be stored');
-    });
+    const ok = await this.storage
+      .receive({ key: String(q.key), part: Number(q.part), exp: Number(q.exp), sig: String(q.sig) }, req)
+      .catch(() => {
+        throw new AppError(400, 'UPLOAD_FAILED', 'That part could not be stored');
+      });
     if (!ok) throw forbidden('This upload link is not valid any more', 'BAD_UPLOAD_LINK');
     return {};
   }
@@ -53,8 +57,15 @@ class LocalController {
   @Get('local-media/*path')
   media(@Req() req: AppRequest, @Res() res: Response) {
     const key = decodeURIComponent(req.path.split('/local-media/')[1] ?? '');
-    if (!this.storage.mayRead(key, (req.cookies as Record<string, string>)[LOCAL_COOKIE])) throw forbidden('Playback access has expired', 'MEDIA_DENIED');
-    const types: Record<string, string> = { '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png' };
+    if (!this.storage.mayRead(key, (req.cookies as Record<string, string>)[LOCAL_COOKIE]))
+      throw forbidden('Playback access has expired', 'MEDIA_DENIED');
+    const types: Record<string, string> = {
+      '.m3u8': 'application/vnd.apple.mpegurl',
+      '.ts': 'video/mp2t',
+      '.webp': 'image/webp',
+      '.jpg': 'image/jpeg',
+      '.png': 'image/png',
+    };
     const type = types[extname(key)];
     if (!type) throw notFound();
     let file: string;
@@ -65,9 +76,13 @@ class LocalController {
     }
     res.setHeader('Content-Type', type);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', key.startsWith('videos/') ? 'private, max-age=600' : 'public, max-age=31536000, immutable');
+    res.setHeader(
+      'Cache-Control',
+      key.startsWith('videos/') ? 'private, max-age=600' : 'public, max-age=31536000, immutable',
+    );
     res.sendFile(file, { dotfiles: 'allow', cacheControl: false }, (e) => {
-      if (e && !res.headersSent) res.status(404).json({ error: { code: 'NOT_FOUND', message: 'That file was not found' } });
+      if (e && !res.headersSent)
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'That file was not found' } });
     });
   }
 

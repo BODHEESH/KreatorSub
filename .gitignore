@@ -17,3 +17,9 @@ playwright-report/
 *.tfvars
 !*.tfvars.example
 packages/database/src/generated/
+
+# Terraform
+.terraform/
+*.tfstate*
+*.tfvars
+*.backend.hcl

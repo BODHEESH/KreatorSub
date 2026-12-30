@@ -1,0 +1,55 @@
+# The platform in containers, with PostgreSQL and Redis. Local use only: payments are mock.
+#   docker compose up --build        then open http://localhost:3000
+#   docker compose run --rm seed     adds the demo accounts and videos
+x-env: &env
+  APP_ENV: local
+  WEB_ORIGIN: http://localhost:3000
+  DATABASE_URL: postgresql://kreator:kreator@postgres:5432/kreatorsub
+  REDIS_URL: redis://redis:6379
+  QUEUE_DRIVER: bullmq
+  STORAGE_DRIVER: local
+  STORAGE_DIR: /data
+  PAYMENT_PROVIDER: mock
+  ADMIN_MFA_REQUIRED: 'false'
+  # Local-only values. Override them in the shell for anything other people can reach.
+  SESSION_SECRET: ${SESSION_SECRET:-local-only-session-secret-0000000000}
+  DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-local-only-encryption-key-000000000}
+  MEDIA_SIGNING_KEY: ${MEDIA_SIGNING_KEY:-local-only-media-signing-key-00000}
+  MOCK_WEBHOOK_SECRET: ${MOCK_WEBHOOK_SECRET:-local-only-mock-webhook-secret-000}
+x-app: &app
+  environment: *env
+  volumes: [media:/data]
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment: { POSTGRES_USER: kreator, POSTGRES_PASSWORD: kreator, POSTGRES_DB: kreatorsub }
+    volumes: [db:/var/lib/postgresql]
+    healthcheck: { test: ['CMD-SHELL', 'pg_isready -U kreator -d kreatorsub'], interval: 3s, retries: 20 }
+  redis:
+    image: redis:8-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes: [redis:/data]
+    healthcheck: { test: ['CMD', 'redis-cli', 'ping'], interval: 3s, retries: 20 }
+  migrate:
+    build: { context: ., dockerfile: infrastructure/docker/Dockerfile, target: migrate }
+    environment: *env
+    depends_on: { postgres: { condition: service_healthy } }
+  api:
+    <<: *app
+    build: { context: ., dockerfile: infrastructure/docker/Dockerfile, target: api }
+  worker:
+    <<: *app
+    build: { context: ., dockerfile: infrastructure/docker/Dockerfile, target: worker }
+  seed:
+    <<: *app
+    build: { context: ., dockerfile: infrastructure/docker/Dockerfile, target: worker }
+    command: ['node', 'dist/seed.js']
+    profiles: [seed]
+  web:
+    build: { context: ., dockerfile: infrastructure/docker/Dockerfile, target: web }
+    ports: ['127.0.0.1:3000:3000']
+    depends_on: { api: { condition: service_healthy } }
+volumes: { db: {}, redis: {}, media: {} }

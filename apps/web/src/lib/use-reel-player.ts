@@ -12,15 +12,24 @@ const MAX_RETRIES = 3;
 
 /** Weak devices and data-saver get no preloading. */
 export function mayPreload() {
-  const n = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number };
-  return !n.connection?.saveData && !/2g/.test(n.connection?.effectiveType ?? '') && (n.deviceMemory ?? 8) > 2;
+  const n = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+    deviceMemory?: number;
+  };
+  return (
+    !n.connection?.saveData && !/2g/.test(n.connection?.effectiveType ?? '') && (n.deviceMemory ?? 8) > 2
+  );
 }
 
 /**
  * Owns one <video>. `load` attaches the stream, and turning it off releases every buffer, request and
  * listener. `active` decides whether it plays and how far ahead it buffers.
  */
-export function useReelPlayer(ref: RefObject<HTMLVideoElement | null>, videoId: string, opts: { load: boolean; active: boolean; autoplay: boolean }) {
+export function useReelPlayer(
+  ref: RefObject<HTMLVideoElement | null>,
+  videoId: string,
+  opts: { load: boolean; active: boolean; autoplay: boolean },
+) {
   const { load, active, autoplay } = opts;
   const [state, setState] = useState<PlayerState>('idle');
   const [playing, setPlaying] = useState(false);
@@ -53,7 +62,10 @@ export function useReelPlayer(ref: RefObject<HTMLVideoElement | null>, videoId: 
       const g = await api<Grant>(`/videos/${videoId}/playback`, { signal: abort.signal });
       clearTimeout(renew);
       // Access lasts minutes. Refresh the cookie before it runs out so long sessions keep playing.
-      renew = setTimeout(() => void authorize().catch(() => {}), Math.max(10_000, new Date(g.expiresAt).getTime() - Date.now() - 60_000));
+      renew = setTimeout(
+        () => void authorize().catch(() => {}),
+        Math.max(10_000, new Date(g.expiresAt).getTime() - Date.now() - 60_000),
+      );
       return g;
     };
     const fail = (e: unknown) => {
@@ -80,26 +92,32 @@ export function useReelPlayer(ref: RefObject<HTMLVideoElement | null>, videoId: 
           h.on(Hls.Events.FRAG_BUFFERED, () => void (retries = 0));
           h.on(Hls.Events.ERROR, (_, d) => {
             if (!d.fatal) return;
-            if (retries++ >= MAX_RETRIES) return h.destroy(), fail(d.error);
+            if (retries++ >= MAX_RETRIES) return (h.destroy(), fail(d.error));
             const status = d.response?.code;
             if (d.type === Hls.ErrorTypes.MEDIA_ERROR) return h.recoverMediaError();
-            if (d.type !== Hls.ErrorTypes.NETWORK_ERROR) return h.destroy(), fail(d.error);
+            if (d.type !== Hls.ErrorTypes.NETWORK_ERROR) return (h.destroy(), fail(d.error));
             if (h.levels.length > 1) h.nextLevel = 0; // come back on the lightest quality
-            retryTimer = setTimeout(async () => {
-              try {
-                if (status === 401 || status === 403) await authorize();
-                if (h.levels.length) h.startLoad();
-                else h.loadSource(manifestUrl);
-              } catch (e) {
-                fail(e);
-              }
-            }, 600 * 2 ** retries);
+            retryTimer = setTimeout(
+              async () => {
+                try {
+                  if (status === 401 || status === 403) await authorize();
+                  if (h.levels.length) h.startLoad();
+                  else h.loadSource(manifestUrl);
+                } catch (e) {
+                  fail(e);
+                }
+              },
+              600 * 2 ** retries,
+            );
           });
           h.loadSource(manifestUrl);
           h.attachMedia(video);
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
           video.src = manifestUrl; // Safari on iPhone plays HLS itself
-          video.addEventListener('loadedmetadata', () => setState('ready'), { signal: abort.signal, once: true });
+          video.addEventListener('loadedmetadata', () => setState('ready'), {
+            signal: abort.signal,
+            once: true,
+          });
           video.addEventListener('error', () => fail(video.error), { signal: abort.signal, once: true });
         } else fail(new Error('unsupported'));
       } catch (e) {
@@ -147,7 +165,8 @@ export function useReelPlayer(ref: RefObject<HTMLVideoElement | null>, videoId: 
     const video = ref.current;
     if (!video) return;
     const controller = new AbortController();
-    const on = (name: string, fn: () => void) => video.addEventListener(name, fn, { signal: controller.signal });
+    const on = (name: string, fn: () => void) =>
+      video.addEventListener(name, fn, { signal: controller.signal });
     let last = 0;
     on('playing', () => {
       setPlaying(true);

@@ -6,7 +6,14 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { eligibleRenditions } from '@kreator/contracts';
 import { notify, type Db } from '@kreator/database';
-import { inspectSource, makePosters, RejectedMedia, transcodeHls, verifyHls, type Storage } from '@kreator/media';
+import {
+  inspectSource,
+  makePosters,
+  RejectedMedia,
+  transcodeHls,
+  verifyHls,
+  type Storage,
+} from '@kreator/media';
 
 const TYPES: Record<string, string> = {
   m3u8: 'application/vnd.apple.mpegurl',
@@ -21,7 +28,10 @@ async function sha256(file: string) {
 
 /** Turn one finished upload into a verified HLS asset. Safe to run twice. */
 export async function processVideo(db: Db, storage: Storage, videoId: string, threads = 0) {
-  const video = await db.video.findUnique({ where: { id: videoId }, include: { upload: true, creator: true } });
+  const video = await db.video.findUnique({
+    where: { id: videoId },
+    include: { upload: true, creator: true },
+  });
   if (!video?.upload || video.state !== 'PROCESSING') return; // already handled, or removed meanwhile
   const work = await mkdtemp(join(tmpdir(), 'kreator-'));
   const prefix = `videos/${videoId}/${randomUUID()}`;
@@ -75,7 +85,13 @@ export async function processVideo(db: Db, storage: Storage, videoId: string, th
         },
       });
       if (!moved.count) throw new Error('video changed while it was processing');
-      await notify(tx, video.creator.userId, 'VIDEO_READY', 'Your video finished processing and is waiting for review', '/studio/library');
+      await notify(
+        tx,
+        video.creator.userId,
+        'VIDEO_READY',
+        'Your video finished processing and is waiting for review',
+        '/studio/library',
+      );
     });
   } catch (e) {
     await storage.deletePrefix('media', prefix).catch(() => {});

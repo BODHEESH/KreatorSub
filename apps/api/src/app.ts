@@ -18,11 +18,27 @@ import { PaymentsModule } from './payments/payments.module.js';
 import { SystemModule } from './system/system.module.js';
 import { VideosModule } from './videos/videos.module.js';
 
-@Module({ imports: [CoreModule, AuthModule, AccountModule, CreatorsModule, VideosModule, FeedModule, PaymentsModule, ModerationModule, AdminModule, SystemModule] })
+@Module({
+  imports: [
+    CoreModule,
+    AuthModule,
+    AccountModule,
+    CreatorsModule,
+    VideosModule,
+    FeedModule,
+    PaymentsModule,
+    ModerationModule,
+    AdminModule,
+    SystemModule,
+  ],
+})
 class AppModule {}
 
 export async function createApp() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false, logger: ['error', 'warn'] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+    logger: ['error', 'warn'],
+  });
   const { config } = app.get(Core);
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
   app.disable('x-powered-by');
@@ -36,17 +52,34 @@ export async function createApp() {
     if (config.NODE_ENV !== 'test') {
       const started = performance.now();
       // Path only: query strings can hold signatures and search terms.
-      res.on('finish', () => console.log(JSON.stringify({ level: 'info', correlationId: req.correlationId, method: req.method, path: req.originalUrl.split('?')[0], status: res.statusCode, ms: Math.round(performance.now() - started) })));
+      res.on('finish', () =>
+        console.log(
+          JSON.stringify({
+            level: 'info',
+            correlationId: req.correlationId,
+            method: req.method,
+            path: req.originalUrl.split('?')[0],
+            status: res.statusCode,
+            ms: Math.round(performance.now() - started),
+          }),
+        ),
+      );
     }
     next();
   });
   app.use(cookieParser());
-  app.use(json({ limit: '1mb', verify: (req, _res, buf) => void ((req as AppRequest).rawBody = Buffer.from(buf)) }));
+  app.use(
+    json({ limit: '1mb', verify: (req, _res, buf) => void ((req as AppRequest).rawBody = Buffer.from(buf)) }),
+  );
   app.enableShutdownHooks();
   return app;
 }
 
 export function openApi(app: NestExpressApplication) {
-  const info = new DocumentBuilder().setTitle('KreatorSub API').setVersion('1.0').addCookieAuth('ks_session').build();
+  const info = new DocumentBuilder()
+    .setTitle('KreatorSub API')
+    .setVersion('1.0')
+    .addCookieAuth('ks_session')
+    .build();
   return SwaggerModule.createDocument(app, info);
 }

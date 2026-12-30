@@ -11,7 +11,11 @@ export async function expireMemberships(db: Db, now = new Date()) {
       OR: [
         { status: 'ACTIVE', cancelAtPeriodEnd: true, currentPeriodEnd: { lte: now } },
         // The renewal webhook should have arrived. Give it a day before treating it as overdue.
-        { status: 'ACTIVE', cancelAtPeriodEnd: false, currentPeriodEnd: { lte: new Date(now.getTime() - DAY_MS) } },
+        {
+          status: 'ACTIVE',
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: { lte: new Date(now.getTime() - DAY_MS) },
+        },
         { status: 'PAST_DUE', currentPeriodEnd: { lte: graceStart } },
       ],
     },
@@ -20,8 +24,16 @@ export async function expireMemberships(db: Db, now = new Date()) {
   });
   for (const m of due) {
     await db.$transaction(async (tx) => {
-      const status = m.status === 'ACTIVE' && !m.cancelAtPeriodEnd ? 'PAST_DUE' : m.cancelAtPeriodEnd ? 'CANCELLED' : 'EXPIRED';
-      const moved = await tx.membership.updateMany({ where: { id: m.id, status: m.status, updatedAt: m.updatedAt }, data: { status } });
+      const status =
+        m.status === 'ACTIVE' && !m.cancelAtPeriodEnd
+          ? 'PAST_DUE'
+          : m.cancelAtPeriodEnd
+            ? 'CANCELLED'
+            : 'EXPIRED';
+      const moved = await tx.membership.updateMany({
+        where: { id: m.id, status: m.status, updatedAt: m.updatedAt },
+        data: { status },
+      });
       if (!moved.count) return;
       const title =
         status === 'PAST_DUE'
@@ -38,7 +50,11 @@ export async function purgeSources(db: Db, storage: Storage, retentionDays: numb
   const old = await db.videoUpload.findMany({
     where: {
       OR: [
-        { status: 'COMPLETED', completedAt: { lt: new Date(now.getTime() - retentionDays * DAY_MS) }, video: { state: { notIn: ['UPLOADING', 'PROCESSING'] } } },
+        {
+          status: 'COMPLETED',
+          completedAt: { lt: new Date(now.getTime() - retentionDays * DAY_MS) },
+          video: { state: { notIn: ['UPLOADING', 'PROCESSING'] } },
+        },
         { status: 'PENDING', expiresAt: { lt: now } },
       ],
     },
@@ -46,9 +62,15 @@ export async function purgeSources(db: Db, storage: Storage, retentionDays: numb
   });
   for (const u of old) {
     await storage.deletePrefix('uploads', u.key);
-    await db.videoUpload.update({ where: { id: u.id }, data: { status: u.status === 'PENDING' ? 'EXPIRED' : 'PURGED' } });
+    await db.videoUpload.update({
+      where: { id: u.id },
+      data: { status: u.status === 'PENDING' ? 'EXPIRED' : 'PURGED' },
+    });
     if (u.status === 'PENDING') {
-      await db.video.updateMany({ where: { id: u.videoId, state: 'UPLOADING' }, data: { state: 'FAILED', failureReason: 'The upload was not finished in time.' } });
+      await db.video.updateMany({
+        where: { id: u.videoId, state: 'UPLOADING' },
+        data: { state: 'FAILED', failureReason: 'The upload was not finished in time.' },
+      });
     }
   }
   return old.length;
@@ -59,9 +81,15 @@ export async function purgeSources(db: Db, storage: Storage, retentionDays: numb
  * rows stay, pointing at an anonymous user, because financial records must be kept.
  */
 export async function runDeletions(db: Db, storage: Storage, now = new Date()) {
-  const due = await db.deletionRequest.findMany({ where: { status: 'PENDING', scheduledFor: { lte: now } }, take: 50 });
+  const due = await db.deletionRequest.findMany({
+    where: { status: 'PENDING', scheduledFor: { lte: now } },
+    take: 50,
+  });
   for (const r of due) {
-    const videos = await db.video.findMany({ where: { creator: { userId: r.userId } }, include: { assets: true, upload: true } });
+    const videos = await db.video.findMany({
+      where: { creator: { userId: r.userId } },
+      include: { assets: true, upload: true },
+    });
     for (const v of videos) {
       await storage.deletePrefix('media', `videos/${v.id}`);
       await storage.deletePrefix('media', `posters/${v.id}`);
@@ -78,16 +106,41 @@ export async function runDeletions(db: Db, storage: Storage, now = new Date()) {
       await tx.follow.deleteMany({ where: { userId: r.userId } });
       await tx.notification.deleteMany({ where: { userId: r.userId } });
       await tx.supportTicket.deleteMany({ where: { userId: r.userId } });
-      await tx.membership.updateMany({ where: { userId: r.userId, status: { in: ['ACTIVE', 'PAST_DUE', 'PENDING'] } }, data: { status: 'CANCELLED' } });
-      await tx.video.updateMany({ where: { creator: { userId: r.userId } }, data: { state: 'REMOVED', caption: '', assetId: null } });
+      await tx.membership.updateMany({
+        where: { userId: r.userId, status: { in: ['ACTIVE', 'PAST_DUE', 'PENDING'] } },
+        data: { status: 'CANCELLED' },
+      });
+      await tx.video.updateMany({
+        where: { creator: { userId: r.userId } },
+        data: { state: 'REMOVED', caption: '', assetId: null },
+      });
       const creator = await tx.creator.findUnique({ where: { userId: r.userId } });
       if (creator) {
         await tx.payoutAccount.deleteMany({ where: { creatorId: creator.id } });
-        await tx.creator.update({ where: { id: creator.id }, data: { slug: anon, displayName: 'Deleted creator', bio: '', identityEnc: null, status: 'SUSPENDED' } });
+        await tx.creator.update({
+          where: { id: creator.id },
+          data: {
+            slug: anon,
+            displayName: 'Deleted creator',
+            bio: '',
+            identityEnc: null,
+            status: 'SUSPENDED',
+          },
+        });
       }
       await tx.user.update({
         where: { id: r.userId },
-        data: { email: `${anon}@invalid`, handle: anon, displayName: 'Deleted user', bio: '', passwordHash: '', avatarKey: null, totpSecretEnc: null, roles: [], status: 'DELETED' },
+        data: {
+          email: `${anon}@invalid`,
+          handle: anon,
+          displayName: 'Deleted user',
+          bio: '',
+          passwordHash: '',
+          avatarKey: null,
+          totpSecretEnc: null,
+          roles: [],
+          status: 'DELETED',
+        },
       });
       await tx.deletionRequest.update({ where: { id: r.id }, data: { status: 'DONE', completedAt: now } });
       await audit(tx, { action: 'account.deleted', resource: `user:${r.userId}` });

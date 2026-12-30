@@ -12,7 +12,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const reel = page?.items.find((r) => r.id === id);
   if (!reel) return { title: 'Reel' };
   const title = `${reel.creator.displayName} on KreatorSub`;
-  return { title: { absolute: title }, description: reel.caption, openGraph: { title, description: reel.caption, images: reel.posterUrl ? [reel.posterUrl] : [] } };
+  return {
+    title: { absolute: title },
+    description: reel.caption,
+    openGraph: { title, description: reel.caption, images: reel.posterUrl ? [reel.posterUrl] : [] },
+  };
 }
 export default async function ReelPage({ params }: Props) {
   const { id } = await params;

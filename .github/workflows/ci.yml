@@ -1,0 +1,84 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
+env: { NEXT_TELEMETRY_DISABLED: '1', TURBO_TELEMETRY_DISABLED: '1' }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_USER: kreator, POSTGRES_PASSWORD: kreator, POSTGRES_DB: kreatorsub }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U kreator" --health-interval 3s --health-retries 20
+      redis: { image: 'redis:8-alpine', ports: ['6379:6379'] }
+      s3:
+        image: adobe/s3mock:latest
+        env: { COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: 'uploads,media' }
+        ports: ['9090:9090']
+    env:
+      TEST_DATABASE_URL: postgresql://kreator:kreator@127.0.0.1:5432/kreatorsub
+      REDIS_TEST_URL: redis://127.0.0.1:6379
+      S3_TEST_ENDPOINT: http://127.0.0.1:9090
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm install -g pnpm@12.31.0 && pnpm install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pnpm build
+      - run: pnpm format:check && pnpm lint && pnpm typecheck && pnpm exec tsc -p .
+      - run: pnpm test
+      - run: pnpm test:integration
+      - run: pnpm audit --prod --audit-level high
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm install -g pnpm@12.31.0 && pnpm install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # The same one-command start a person uses, from an empty checkout.
+      - name: Start the platform
+        run: |
+          (node scripts/local.mjs > app.log 2>&1 &)
+          timeout 600 sh -c 'until grep -q "Ready: open" app.log; do sleep 2; done' || (cat app.log; exit 1)
+      - run: pnpm test:e2e
+      - run: pnpm test:load 20 10
+      - if: failure()
+        run: tail -100 app.log
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+      - run: docker compose up -d --wait api worker web
+      # Seeding runs every video through the real encoder inside the worker image.
+      - run: docker compose run --rm seed
+      - name: Check the running containers
+        run: |
+          curl -fsS --retry 10 --retry-all-errors http://localhost:3000/api/v1/health/ready | grep '"redis":"ready"'
+          id=$(curl -fsS 'http://localhost:3000/api/v1/feed/reels?limit=10' | jq -r '[.items[]|select(.locked|not)][0].id')
+          curl -fsS -c jar "http://localhost:3000/api/v1/videos/$id/playback" | tee play.json
+          curl -fsS -b jar "http://localhost:3000$(jq -r .manifestUrl play.json)" | grep EXT-X-STREAM-INF
+          test "$(docker compose exec -T api id -u)" != 0
+      - if: failure()
+        run: docker compose logs --tail 80
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      # Validates only. Nothing here can plan or apply: there are no cloud credentials.
+      - run: terraform fmt -check -recursive && terraform init -backend=false && terraform validate
+        working-directory: infrastructure/terraform

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.31.0",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "app": "node scripts/local.mjs",
     "dev": "node scripts/local.mjs --dev",
@@ -21,6 +23,7 @@
     "openapi": "node apps/api/dist/openapi.js"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.0",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",

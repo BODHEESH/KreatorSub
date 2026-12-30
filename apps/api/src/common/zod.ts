@@ -16,21 +16,33 @@ class ZodPipe implements PipeTransform {
 
 type AnyObject = { properties?: Record<string, object>; required?: string[] };
 const toSchema = (schema: z.ZodType) => {
-  const { $schema: _, ...rest } = z.toJSONSchema(schema, { io: 'input', target: 'openapi-3.0', unrepresentable: 'any' }) as Record<string, unknown>;
+  const { $schema: _, ...rest } = z.toJSONSchema(schema, {
+    io: 'input',
+    target: 'openapi-3.0',
+    unrepresentable: 'any',
+  }) as Record<string, unknown>;
   return rest as AnyObject;
 };
 const document = (decorator: MethodDecorator, target: object, key: string | symbol) =>
   decorator(target, key, Object.getOwnPropertyDescriptor(target, key)!);
 
 /** Validate the body and describe it in OpenAPI from the same schema. */
-export const ZBody = (schema: z.ZodType): ParameterDecorator => (target, key, index) => {
-  Body(new ZodPipe(schema))(target, key, index);
-  document(ApiBody({ schema: toSchema(schema) as never }), target, key!);
-};
-export const ZQuery = (schema: z.ZodObject): ParameterDecorator => (target, key, index) => {
-  Query(new ZodPipe(schema))(target, key, index);
-  const s = toSchema(schema);
-  for (const [name, prop] of Object.entries(s.properties ?? {})) {
-    document(ApiQuery({ name, required: s.required?.includes(name) ?? false, schema: prop as never }), target, key!);
-  }
-};
+export const ZBody =
+  (schema: z.ZodType): ParameterDecorator =>
+  (target, key, index) => {
+    Body(new ZodPipe(schema))(target, key, index);
+    document(ApiBody({ schema: toSchema(schema) as never }), target, key!);
+  };
+export const ZQuery =
+  (schema: z.ZodObject): ParameterDecorator =>
+  (target, key, index) => {
+    Query(new ZodPipe(schema))(target, key, index);
+    const s = toSchema(schema);
+    for (const [name, prop] of Object.entries(s.properties ?? {})) {
+      document(
+        ApiQuery({ name, required: s.required?.includes(name) ?? false, schema: prop as never }),
+        target,
+        key!,
+      );
+    }
+  };

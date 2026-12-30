@@ -18,7 +18,8 @@ async function handle(job: Job) {
   await processVideo(db, storage, videoIdOf(job), threads);
 }
 async function onDead(job: Job) {
-  if (job.kind === 'video.process') await failVideo(db, videoIdOf(job), 'Processing failed several times. Support has been told.');
+  if (job.kind === 'video.process')
+    await failVideo(db, videoIdOf(job), 'Processing failed several times. Support has been told.');
 }
 
 const consumer =

@@ -2,7 +2,9 @@ import type { NextConfig } from 'next';
 
 const api = process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000';
 const cdn = process.env.CLOUDFRONT_DOMAIN ? ` https://${process.env.CLOUDFRONT_DOMAIN}` : '';
-const uploads = process.env.S3_UPLOAD_BUCKET ? ` https://${process.env.S3_UPLOAD_BUCKET}.s3.${process.env.AWS_REGION ?? 'ap-south-1'}.amazonaws.com` : '';
+const uploads = process.env.S3_UPLOAD_BUCKET
+  ? ` https://${process.env.S3_UPLOAD_BUCKET}.s3.${process.env.AWS_REGION ?? 'ap-south-1'}.amazonaws.com`
+  : '';
 const dev = process.env.NODE_ENV !== 'production';
 
 const csp = [

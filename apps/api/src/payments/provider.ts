@@ -48,7 +48,11 @@ export interface PaymentProvider {
   readonly name: 'mock' | 'razorpay';
   createCheckout(r: CheckoutRequest): Promise<CheckoutResult>;
   cancelMandate(mandateRef: string, atPeriodEnd: boolean): Promise<void>;
-  refund(r: { refundId: string; providerPaymentId: string; amountPaise: number }): Promise<{ providerRefundId: string }>;
+  refund(r: {
+    refundId: string;
+    providerPaymentId: string;
+    amountPaise: number;
+  }): Promise<{ providerRefundId: string }>;
   /** Check the signature over the exact bytes received. Returns null when it does not match. */
   parseWebhook(raw: Buffer, headers: Headers): PaymentEvent | null;
 }
@@ -71,14 +75,22 @@ export class MockProvider implements PaymentProvider {
   async cancelMandate() {}
   async refund(r: { refundId: string; providerPaymentId: string; amountPaise: number }) {
     const providerRefundId = `mock_refund_${r.refundId}`;
-    await this.emit({ type: 'refund.processed', providerPaymentId: r.providerPaymentId, amountPaise: r.amountPaise, refundId: r.refundId, providerRefundId });
+    await this.emit({
+      type: 'refund.processed',
+      providerPaymentId: r.providerPaymentId,
+      amountPaise: r.amountPaise,
+      refundId: r.refundId,
+      providerRefundId,
+    });
     return { providerRefundId };
   }
   sign(raw: Buffer) {
     return hmac(this.secret, raw);
   }
   async emit(event: Omit<PaymentEvent, 'eventId'>) {
-    const raw = Buffer.from(JSON.stringify({ eventId: `mock_evt_${randomUUID()}`, currency: 'INR', ...event }));
+    const raw = Buffer.from(
+      JSON.stringify({ eventId: `mock_evt_${randomUUID()}`, currency: 'INR', ...event }),
+    );
     await this.deliver(raw, { 'x-mock-signature': this.sign(raw) });
   }
   /** Pretend fee: 2% plus 18% GST on the fee. */
@@ -114,12 +126,19 @@ interface RzpWebhook {
  */
 export class RazorpayProvider implements PaymentProvider {
   readonly name = 'razorpay';
-  constructor(private readonly keyId: string, private readonly keySecret: string, private readonly webhookSecret: string) {}
+  constructor(
+    private readonly keyId: string,
+    private readonly keySecret: string,
+    private readonly webhookSecret: string,
+  ) {}
 
   private async call<T>(path: string, body: object): Promise<T> {
     const res = await fetch(`https://api.razorpay.com/v1${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Basic ${Buffer.from(`${this.keyId}:${this.keySecret}`).toString('base64')}` },
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Basic ${Buffer.from(`${this.keyId}:${this.keySecret}`).toString('base64')}`,
+      },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
@@ -130,32 +149,62 @@ export class RazorpayProvider implements PaymentProvider {
   async createCheckout(r: CheckoutRequest) {
     const planRef =
       r.providerPlanRef ??
-      (await this.call<{ id: string }>('/plans', { period: 'monthly', interval: 1, item: { name: r.planName, amount: r.amountPaise, currency: 'INR' }, notes: { planId: r.planId } })).id;
+      (
+        await this.call<{ id: string }>('/plans', {
+          period: 'monthly',
+          interval: 1,
+          item: { name: r.planName, amount: r.amountPaise, currency: 'INR' },
+          notes: { planId: r.planId },
+        })
+      ).id;
     const sub = await this.call<{ id: string; short_url: string }>('/subscriptions', {
-      plan_id: planRef, total_count: 120, customer_notify: 1, notes: { membershipId: r.membershipId, paymentId: r.paymentId },
+      plan_id: planRef,
+      total_count: 120,
+      customer_notify: 1,
+      notes: { membershipId: r.membershipId, paymentId: r.paymentId },
     });
     return { mandateRef: sub.id, checkoutUrl: sub.short_url, providerPlanRef: planRef };
   }
   async cancelMandate(ref: string, atPeriodEnd: boolean) {
-    await this.call(`/subscriptions/${encodeURIComponent(ref)}/cancel`, { cancel_at_cycle_end: atPeriodEnd ? 1 : 0 });
+    await this.call(`/subscriptions/${encodeURIComponent(ref)}/cancel`, {
+      cancel_at_cycle_end: atPeriodEnd ? 1 : 0,
+    });
   }
   async refund(r: { refundId: string; providerPaymentId: string; amountPaise: number }) {
-    const out = await this.call<{ id: string }>(`/payments/${encodeURIComponent(r.providerPaymentId)}/refund`, { amount: r.amountPaise, notes: { refundId: r.refundId } });
+    const out = await this.call<{ id: string }>(
+      `/payments/${encodeURIComponent(r.providerPaymentId)}/refund`,
+      { amount: r.amountPaise, notes: { refundId: r.refundId } },
+    );
     return { providerRefundId: out.id };
   }
   parseWebhook(raw: Buffer, headers: Headers): PaymentEvent | null {
     if (!safeEqual(header(headers, 'x-razorpay-signature') ?? '', hmac(this.webhookSecret, raw))) return null;
     const body = JSON.parse(raw.toString('utf8')) as RzpWebhook;
-    const { payment, subscription, refund, dispute } = Object.fromEntries(Object.entries(body.payload ?? {}).map(([k, v]) => [k, v?.entity])) as Partial<Record<string, RzpEntity>>;
+    const { payment, subscription, refund, dispute } = Object.fromEntries(
+      Object.entries(body.payload ?? {}).map(([k, v]) => [k, v?.entity]),
+    ) as Partial<Record<string, RzpEntity>>;
     // Fall back to a content hash: the same bytes always give the same id.
     const eventId = header(headers, 'x-razorpay-event-id') ?? hmac('event', raw);
     const iso = (s?: number) => (s ? new Date(s * 1000).toISOString() : undefined);
-    const base = { eventId, mandateRef: subscription?.id, providerPaymentId: payment?.id ?? refund?.payment_id ?? dispute?.payment_id, currency: payment?.currency ?? refund?.currency ?? dispute?.currency };
+    const base = {
+      eventId,
+      mandateRef: subscription?.id,
+      providerPaymentId: payment?.id ?? refund?.payment_id ?? dispute?.payment_id,
+      currency: payment?.currency ?? refund?.currency ?? dispute?.currency,
+    };
     const notes = refund?.notes && !Array.isArray(refund.notes) ? refund.notes : {};
     switch (body.event) {
       case 'subscription.charged':
         // Razorpay's fee includes the GST, which it also reports separately.
-        return { ...base, type: 'charge.succeeded', amountPaise: payment?.amount, feePaise: (payment?.fee ?? 0) - (payment?.tax ?? 0), feeTaxPaise: payment?.tax ?? 0, periodStart: iso(subscription?.current_start), periodEnd: iso(subscription?.current_end) };
+        return {
+          ...base,
+          type: 'charge.succeeded',
+          amountPaise: payment?.amount,
+          feePaise: (payment?.fee ?? 0) - (payment?.tax ?? 0),
+          feeTaxPaise: payment?.tax ?? 0,
+          periodStart: iso(subscription?.current_start),
+          periodEnd: iso(subscription?.current_end),
+        };
       case 'subscription.pending':
       case 'subscription.halted':
         return { ...base, type: 'charge.failed', amountPaise: payment?.amount };
@@ -163,12 +212,23 @@ export class RazorpayProvider implements PaymentProvider {
         return { ...base, type: 'mandate.revoked' };
       case 'refund.processed':
       case 'refund.failed':
-        return { ...base, type: body.event, amountPaise: refund?.amount, providerRefundId: refund?.id, refundId: notes.refundId };
+        return {
+          ...base,
+          type: body.event,
+          amountPaise: refund?.amount,
+          providerRefundId: refund?.id,
+          refundId: notes.refundId,
+        };
       case 'payment.dispute.created':
         return { ...base, type: 'dispute.opened', disputeId: dispute?.id, amountPaise: dispute?.amount };
       case 'payment.dispute.won':
       case 'payment.dispute.lost':
-        return { ...base, type: body.event === 'payment.dispute.won' ? 'dispute.won' : 'dispute.lost', disputeId: dispute?.id, amountPaise: dispute?.amount };
+        return {
+          ...base,
+          type: body.event === 'payment.dispute.won' ? 'dispute.won' : 'dispute.lost',
+          disputeId: dispute?.id,
+          amountPaise: dispute?.amount,
+        };
       default:
         return { ...base, type: 'ignored' };
     }

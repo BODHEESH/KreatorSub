@@ -24,18 +24,38 @@ export async function claim(db: Db, id?: string): Promise<Job | null> {
 
 export async function execute(db: Db, job: Job, handler: Handler, onDead: OnDead) {
   try {
-    if (job.attempts > job.maxAttempts) throw new Error(job.lastError ?? 'worker stopped while running this job');
+    if (job.attempts > job.maxAttempts)
+      throw new Error(job.lastError ?? 'worker stopped while running this job');
     await handler(job);
-    await db.job.update({ where: { id: job.id }, data: { status: 'DONE', finishedAt: new Date(), lockedUntil: null, lastError: null } });
+    await db.job.update({
+      where: { id: job.id },
+      data: { status: 'DONE', finishedAt: new Date(), lockedUntil: null, lastError: null },
+    });
   } catch (e) {
     const lastError = String((e as Error)?.message ?? e).slice(0, 1000);
     const dead = job.attempts >= job.maxAttempts;
-    console.error(JSON.stringify({ level: 'error', msg: 'job failed', job: job.id, kind: job.kind, attempt: job.attempts, dead, error: lastError }));
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        msg: 'job failed',
+        job: job.id,
+        kind: job.kind,
+        attempt: job.attempts,
+        dead,
+        error: lastError,
+      }),
+    );
     await db.job.update({
       where: { id: job.id },
       data: dead
         ? { status: 'DEAD', finishedAt: new Date(), lockedUntil: null, lastError }
-        : { status: 'QUEUED', runAt: new Date(Date.now() + backoffMs(job.attempts)), lockedUntil: null, dispatchedAt: null, lastError },
+        : {
+            status: 'QUEUED',
+            runAt: new Date(Date.now() + backoffMs(job.attempts)),
+            lockedUntil: null,
+            dispatchedAt: null,
+            lastError,
+          },
     });
     if (dead) await onDead(job, lastError);
   }
@@ -46,12 +66,22 @@ export interface Consumer {
 }
 
 /** Default driver: poll the durable table directly. */
-export function startPostgresConsumer(db: Db, concurrency: number, handler: Handler, onDead: OnDead): Consumer {
+export function startPostgresConsumer(
+  db: Db,
+  concurrency: number,
+  handler: Handler,
+  onDead: OnDead,
+): Consumer {
   let running = true;
   const loop = async () => {
     while (running) {
-      const job = await claim(db).catch((e) => (console.error('could not read the queue:', (e as Error).message), null));
-      if (job) await execute(db, job, handler, onDead).catch((e) => console.error('could not record the job result:', (e as Error).message));
+      const job = await claim(db).catch(
+        (e) => (console.error('could not read the queue:', (e as Error).message), null),
+      );
+      if (job)
+        await execute(db, job, handler, onDead).catch((e) =>
+          console.error('could not record the job result:', (e as Error).message),
+        );
       else await new Promise((r) => setTimeout(r, 1000));
     }
   };
@@ -85,14 +115,22 @@ export function startBullConsumer(db: Db, config: AppConfig, handler: Handler, o
       const due = await db.job.findMany({
         where: {
           OR: [
-            { status: 'QUEUED', runAt: { lte: new Date() }, OR: [{ dispatchedAt: null }, { dispatchedAt: { lt: stale } }] },
+            {
+              status: 'QUEUED',
+              runAt: { lte: new Date() },
+              OR: [{ dispatchedAt: null }, { dispatchedAt: { lt: stale } }],
+            },
             { status: 'RUNNING', lockedUntil: { lt: new Date() } },
           ],
         },
         take: 100,
       });
       for (const j of due) {
-        await queue.add(j.kind, { id: j.id }, { jobId: `${j.id}-${j.attempts}`, removeOnComplete: true, removeOnFail: true });
+        await queue.add(
+          j.kind,
+          { id: j.id },
+          { jobId: `${j.id}-${j.attempts}`, removeOnComplete: true, removeOnFail: true },
+        );
         await db.job.update({ where: { id: j.id }, data: { dispatchedAt: new Date() } });
       }
     } catch (e) {

@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.next
+**/generated
+.data
+.git
+.env
+*.log
+tests
+docs
+infrastructure
+!infrastructure/docker

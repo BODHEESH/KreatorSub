@@ -31,10 +31,19 @@ export class CardService {
     const unique = [...new Set(ids)];
     const { db } = this.core;
     const [rows, follows, entitled, prices] = await Promise.all([
-      db.creator.findMany({ where: { id: { in: unique } }, include: { user: { select: { avatarKey: true } } } }),
-      userId ? db.follow.findMany({ where: { userId, creatorId: { in: unique } }, select: { creatorId: true } }) : [],
+      db.creator.findMany({
+        where: { id: { in: unique } },
+        include: { user: { select: { avatarKey: true } } },
+      }),
+      userId
+        ? db.follow.findMany({ where: { userId, creatorId: { in: unique } }, select: { creatorId: true } })
+        : [],
       this.entitledTo(userId, unique),
-      db.plan.groupBy({ by: ['creatorId'], where: { creatorId: { in: unique }, active: true }, _min: { pricePaise: true } }),
+      db.plan.groupBy({
+        by: ['creatorId'],
+        where: { creatorId: { in: unique }, active: true },
+        _min: { pricePaise: true },
+      }),
     ]);
     const following = new Set(follows.map((f) => f.creatorId));
     const from = new Map(prices.map((p) => [p.creatorId, p._min.pricePaise]));
@@ -61,7 +70,10 @@ export class CardService {
     const ids = videos.map((v) => v.id);
     const { db, storage } = this.core;
     const [creators, likes, saves] = await Promise.all([
-      this.creators(videos.map((v) => v.creatorId), userId),
+      this.creators(
+        videos.map((v) => v.creatorId),
+        userId,
+      ),
       userId ? db.like.findMany({ where: { userId, videoId: { in: ids } }, select: { videoId: true } }) : [],
       userId ? db.save.findMany({ where: { userId, videoId: { in: ids } }, select: { videoId: true } }) : [],
     ]);

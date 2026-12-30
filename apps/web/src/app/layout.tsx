@@ -8,12 +8,19 @@ export const metadata: Metadata = {
   title: { default: 'KreatorSub', template: '%s | KreatorSub' },
   description: 'Short videos from independent creators, with memberships that support them.',
 };
-export const viewport: Viewport = { themeColor: '#000000', viewportFit: 'cover', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = {
+  themeColor: '#000000',
+  viewportFit: 'cover',
+  width: 'device-width',
+  initialScale: 1,
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-IN">
-      <body><Shell>{children}</Shell></body>
+      <body>
+        <Shell>{children}</Shell>
+      </body>
     </html>
   );
 }

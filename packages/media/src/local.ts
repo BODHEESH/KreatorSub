@@ -20,7 +20,8 @@ export class LocalStorage implements Storage {
   path(bucket: Bucket, key: string): string {
     const base = resolve(this.config.STORAGE_DIR, bucket);
     const full = resolve(base, key);
-    if (!/^[A-Za-z0-9/_.-]+$/.test(key) || !full.startsWith(base + sep)) throw new Error('Invalid storage key');
+    if (!/^[A-Za-z0-9/_.-]+$/.test(key) || !full.startsWith(base + sep))
+      throw new Error('Invalid storage key');
     return full;
   }
 
@@ -35,14 +36,20 @@ export class LocalStorage implements Storage {
 
   private signedUrl(key: string, part: number) {
     const exp = Math.floor(Date.now() / 1000) + UPLOAD_TTL_SECONDS;
-    const q = new URLSearchParams({ key, part: String(part), exp: String(exp), sig: this.sign('put', key, part, exp) });
+    const q = new URLSearchParams({
+      key,
+      part: String(part),
+      exp: String(exp),
+      sig: this.sign('put', key, part, exp),
+    });
     return `/api/v1/local-storage/upload?${q}`;
   }
 
   /** Accept one signed PUT. `part` 0 is a small single-request object. */
   async receive(q: { key: string; part: number; exp: number; sig: string }, body: Readable) {
     if (!this.matches(q.sig, 'put', q.key, q.part, q.exp) || q.exp * 1000 < Date.now()) return false;
-    const file = q.part === 0 ? this.path('uploads', q.key) : `${this.path('uploads', q.key)}.parts/${q.part}`;
+    const file =
+      q.part === 0 ? this.path('uploads', q.key) : `${this.path('uploads', q.key)}.parts/${q.part}`;
     await mkdir(dirname(file), { recursive: true });
     const temp = `${file}.${randomUUID()}.tmp`;
     let size = 0;
@@ -66,11 +73,17 @@ export class LocalStorage implements Storage {
     return 'local';
   }
   async signParts(key: string, _ref: string, sizeBytes: number) {
-    return Array.from({ length: partCount(sizeBytes) }, (_, i) => ({ number: i + 1, url: this.signedUrl(key, i + 1) }));
+    return Array.from({ length: partCount(sizeBytes) }, (_, i) => ({
+      number: i + 1,
+      url: this.signedUrl(key, i + 1),
+    }));
   }
   async listParts(key: string) {
     const names = await readdir(`${this.path('uploads', key)}.parts`).catch(() => [] as string[]);
-    return names.filter((n) => /^\d+$/.test(n)).map(Number).sort((a, b) => a - b);
+    return names
+      .filter((n) => /^\d+$/.test(n))
+      .map(Number)
+      .sort((a, b) => a - b);
   }
   async completeUpload(key: string) {
     const file = this.path('uploads', key);
@@ -122,7 +135,9 @@ export class LocalStorage implements Storage {
     const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
     return {
       manifestUrl: `/media/${prefix}/master.m3u8`,
-      cookies: [{ name: LOCAL_COOKIE, value: `${exp}.${this.sign('play', prefix, exp)}`, path: `/media/${prefix}/` }],
+      cookies: [
+        { name: LOCAL_COOKIE, value: `${exp}.${this.sign('play', prefix, exp)}`, path: `/media/${prefix}/` },
+      ],
       expiresAt: new Date(exp * 1000),
     };
   }

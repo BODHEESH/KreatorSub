@@ -10,9 +10,17 @@ export function cursorWhere(cursor: string | undefined, field: string) {
 }
 export const byNewest = (field: string) => [{ [field]: 'desc' as const }, { id: 'desc' as const }];
 
-export function toPage<R extends { id: string }, T>(rows: R[], limit: number, at: (r: R) => Date, map: (r: R) => T): Page<T> {
+export function toPage<R extends { id: string }, T>(
+  rows: R[],
+  limit: number,
+  at: (r: R) => Date,
+  map: (r: R) => T,
+): Page<T> {
   const items = rows.slice(0, limit);
   const last = items.at(-1);
   const more = rows.length > limit && last;
-  return { items: items.map(map), nextCursor: more ? Buffer.from(`${at(last).getTime()}|${last.id}`).toString('base64url') : null };
+  return {
+    items: items.map(map),
+    nextCursor: more ? Buffer.from(`${at(last).getTime()}|${last.id}`).toString('base64url') : null,
+  };
 }

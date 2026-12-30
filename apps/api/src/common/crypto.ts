@@ -1,7 +1,19 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  scrypt,
+  timingSafeEqual,
+} from 'node:crypto';
 
 const scryptAsync = (password: string, salt: Buffer) =>
-  new Promise<Buffer>((done, fail) => scrypt(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? fail(e) : done(k))));
+  new Promise<Buffer>((done, fail) =>
+    scrypt(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) =>
+      e ? fail(e) : done(k),
+    ),
+  );
 
 export async function hashPassword(password: string) {
   const salt = randomBytes(16);
@@ -12,10 +24,13 @@ const DUMMY = `scrypt$${randomBytes(16).toString('base64')}$${randomBytes(64).to
 export async function checkPassword(password: string, stored: string | undefined) {
   const [, salt, key] = (stored || DUMMY).split('$');
   const expected = Buffer.from(key!, 'base64');
-  return timingSafeEqual(await scryptAsync(password, Buffer.from(salt!, 'base64')), expected) && Boolean(stored);
+  return (
+    timingSafeEqual(await scryptAsync(password, Buffer.from(salt!, 'base64')), expected) && Boolean(stored)
+  );
 }
 
-export const hmac = (secret: string, value: string | Buffer) => createHmac('sha256', secret).update(value).digest('hex');
+export const hmac = (secret: string, value: string | Buffer) =>
+  createHmac('sha256', secret).update(value).digest('hex');
 export function safeEqual(a: string, b: string) {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
