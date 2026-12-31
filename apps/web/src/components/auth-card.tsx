@@ -2,14 +2,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
-import { Mark } from './shell';
 
 export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mx-auto grid min-h-[90dvh] max-w-sm content-center px-5 py-10">
-      <span className="mb-5 text-marigold">
-        <Mark size={40} />
-      </span>
+      <img src="/brand/logo.webp" alt="KreatorHub" width={176} height={177} className="mx-auto mb-6" />
       <h1 className="mb-6 text-2xl font-bold tracking-tight">{title}</h1>
       <Suspense>{children}</Suspense>
     </div>

@@ -18,12 +18,9 @@ import { useMe } from '@/lib/hooks';
 import { useUi } from '@/lib/store';
 import { Avatar, ButtonLink, Sheet } from './ui';
 
-export function Mark({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <path d="M6 5h5.4v22H6zM13 16 22 5h6.6l-8 11 8 11H22z" fill="currentColor" />
-    </svg>
-  );
+/** The app icon. Decorative: the link or heading around it carries the name. */
+export function Mark({ size = 36 }: { size?: number }) {
+  return <img src="/brand/icon.webp" alt="" width={size} height={size} />;
 }
 
 function NavItem({
@@ -98,11 +95,7 @@ function Nav() {
         aria-label="Main"
         className="fixed inset-y-0 left-0 z-30 hidden w-[72px] flex-col items-center gap-2 py-6 md:flex"
       >
-        <Link
-          href="/"
-          aria-label="KreatorSub home"
-          className="mb-8 grid h-12 w-12 place-items-center text-marigold"
-        >
+        <Link href="/" aria-label="KreatorSub home" className="mb-8 grid h-12 w-12 place-items-center">
           <Mark />
         </Link>
         {main}

@@ -7,6 +7,7 @@ every paid service. Built from the owner's SDD and execution brief (kept out of 
 
 ## Done
 
+- 2026-12-31: owner's logo in the menu, sign-in pages, browser tab and phone home screen (originals in `brand/`, web sizes in `apps/web/public/brand/`)
 - 2026-12-31: speed: database connections stay open, media served from memory, feed no longer loads twice, next videos wait for the first, pages warmed at start (`scripts/local.mjs`, `packages/media/src/local.ts`)
 - 2026-12-31: all four CI jobs run, including backup restore; two vulnerable packages updated (`pnpm-workspace.yaml`)
 - 2026-12-31: docs, runbooks, Terraform (validated in CI, never applied), containers, CI
@@ -36,4 +37,5 @@ See `docs/DECISIONS.md`. Approaches that failed:
 
 ## Open questions
 
+- The logo says KreatorHub, the app's text says KreatorSub. Which name stays?
 - Name and domain, commission rate, content rules, payout approval, and whether the repository stays public
