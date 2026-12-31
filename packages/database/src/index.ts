@@ -10,8 +10,20 @@ export function createDb(url: string, max = 15): Db {
   // The adapter sends and reads times without a zone, so the session has to be UTC. With any other
   // server zone, stored times drift from the database's own now() and job leases stop working.
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString: url, max, options: '-c timezone=UTC' }),
+    // Connections stay open while idle. Opening one takes 100 ms or more on Windows, and a page needs several.
+    adapter: new PrismaPg({
+      connectionString: url,
+      max,
+      options: '-c timezone=UTC',
+      idleTimeoutMillis: 0,
+      keepAlive: true,
+    }),
   });
+}
+
+/** Open connections before the first visitor needs them. */
+export async function warmDb(db: Db, connections = 8) {
+  await Promise.all(Array.from({ length: connections }, () => db.$executeRaw`SELECT pg_sleep(0.2)`));
 }
 
 export function isUniqueViolation(e: unknown): boolean {

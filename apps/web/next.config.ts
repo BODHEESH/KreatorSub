@@ -24,6 +24,7 @@ const csp = [
 const config: NextConfig = {
   output: process.env.NEXT_STANDALONE ? 'standalone' : undefined,
   poweredByHeader: false,
+  compress: process.env.APP_ENV !== 'local', // wasted work when the browser is on the same computer
   devIndicators: false,
   rewrites: async () => [
     { source: '/api/v1/:path*', destination: `${api}/api/v1/:path*` },

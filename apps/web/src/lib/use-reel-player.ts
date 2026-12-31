@@ -1,5 +1,5 @@
 'use client';
-import Hls from 'hls.js';
+import Hls from 'hls.js/light';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { api, ApiError } from './api';
 
@@ -28,13 +28,15 @@ export function mayPreload() {
 export function useReelPlayer(
   ref: RefObject<HTMLVideoElement | null>,
   videoId: string,
-  opts: { load: boolean; active: boolean; autoplay: boolean },
+  opts: { load: boolean; active: boolean; autoplay: boolean; onStart?: () => void },
 ) {
   const { load, active, autoplay } = opts;
   const [state, setState] = useState<PlayerState>('idle');
   const [playing, setPlaying] = useState(false);
   const [buffering, setBuffering] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const onStart = useRef(opts.onStart);
+  useEffect(() => void (onStart.current = opts.onStart));
   const hls = useRef<Hls | null>(null);
   const wanted = useRef(false); // the person (or autoplay) wants it playing
   const activeAt = useRef(0);
@@ -171,12 +173,14 @@ export function useReelPlayer(
     on('playing', () => {
       setPlaying(true);
       setBuffering(false);
+      onStart.current?.();
       report('START', Math.min(600_000, Math.round(performance.now() - activeAt.current)));
     });
     on('pause', () => setPlaying(false));
     on('waiting', () => {
       setBuffering(true);
-      if (sent.current.has('START')) report('REBUFFER');
+      // Every loop back to the start waits for a moment. That is not a stall.
+      if (sent.current.has('START') && video.currentTime > 0.5) report('REBUFFER');
     });
     on('timeupdate', () => {
       if (video.currentTime < last - 1 && last > video.duration * 0.8) report('COMPLETE'); // looped

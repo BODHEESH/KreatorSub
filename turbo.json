@@ -2,6 +2,7 @@
   "$schema": "https://turborepo.com/schema.json",
   "globalEnv": [
     "API_INTERNAL_URL",
+    "APP_ENV",
     "NODE_ENV",
     "NEXT_STANDALONE",
     "CLOUDFRONT_DOMAIN",

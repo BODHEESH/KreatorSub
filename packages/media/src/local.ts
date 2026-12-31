@@ -9,6 +9,9 @@ import { PART_SIZE, partCount, type Bucket, type Storage } from './storage.js';
 
 export const LOCAL_COOKIE = 'ks_media';
 const UPLOAD_TTL_SECONDS = 6 * 3600;
+const MEMORY_LIMIT = 128 * 1024 * 1024;
+const MEMORY_FILE_LIMIT = 8 * 1024 * 1024;
+const MEMORY_CHECK_MS = 5 * 60_000;
 
 /**
  * Local stand-in for S3 plus CloudFront. It keeps the same contract: signed upload URLs, a private
@@ -23,6 +26,53 @@ export class LocalStorage implements Storage {
     if (!/^[A-Za-z0-9/_.-]+$/.test(key) || !full.startsWith(base + sep))
       throw new Error('Invalid storage key');
     return full;
+  }
+
+  /**
+   * Finished media never changes, so recent files stay in memory. A slow disk (an external drive, or one that
+   * has gone to sleep) then costs nothing while people watch. Files deleted elsewhere drop out at the next check.
+   */
+  private readonly memory = new Map<string, { body: Buffer; checked: number }>();
+  private memorySize = 0;
+  private forget(key: string) {
+    this.memorySize -= this.memory.get(key)?.body.length ?? 0;
+    this.memory.delete(key);
+  }
+  /** Null when the file is missing or too large to keep. */
+  async readMedia(key: string): Promise<Buffer | null> {
+    const hit = this.memory.get(key);
+    if (hit) {
+      this.memory.delete(key); // move to the young end
+      this.memory.set(key, hit);
+      if (Date.now() - hit.checked > MEMORY_CHECK_MS) {
+        hit.checked = Date.now();
+        stat(this.path('media', key)).catch(() => this.forget(key));
+      }
+      return hit.body;
+    }
+    const file = this.path('media', key);
+    const info = await stat(file).catch(() => null);
+    if (!info?.isFile() || info.size > MEMORY_FILE_LIMIT) return null;
+    const body = await readFile(file).catch(() => null);
+    if (!body) return null;
+    this.forget(key);
+    this.memory.set(key, { body, checked: Date.now() });
+    this.memorySize += body.length;
+    for (const old of this.memory.keys()) {
+      if (this.memorySize <= MEMORY_LIMIT) break;
+      this.forget(old);
+    }
+    return body;
+  }
+  /** Read what is already there before the first visitor asks, up to the memory limit. */
+  async warm() {
+    const names = await readdir(this.path('media', 'x').slice(0, -2), { recursive: true }).catch(() => []);
+    // Images and playlists first: every page needs them.
+    const rank = (n: string) => (n.endsWith('.ts') ? 1 : 0);
+    for (const n of names.filter((n) => /\.\w+$/.test(n)).sort((a, b) => rank(a) - rank(b))) {
+      if (this.memorySize > MEMORY_LIMIT * 0.75) return;
+      await this.readMedia(n.split(sep).join('/')).catch(() => null);
+    }
   }
 
   private sign(...parts: (string | number)[]) {
@@ -123,6 +173,8 @@ export class LocalStorage implements Storage {
   async deletePrefix(bucket: Bucket, prefix: string) {
     if (prefix.split('/').filter(Boolean).length < 2) throw new Error('Refusing to delete a broad prefix');
     const target = this.path(bucket, prefix);
+    if (bucket === 'media')
+      for (const key of this.memory.keys()) if (key.startsWith(prefix)) this.forget(key);
     await rm(target, { recursive: true, force: true });
     await rm(`${target}.parts`, { recursive: true, force: true });
   }

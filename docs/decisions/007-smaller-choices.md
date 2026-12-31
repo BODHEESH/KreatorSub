@@ -14,3 +14,6 @@
   static pages. Worth revisiting before launch.
 - **The local app listens on this computer only,** because the demo accounts have a published password.
 - **The owner's SDD and execution brief are not in this repository.** It is public and they are planning papers.
+- **The local database does not wait for the disk on each save** (`synchronous_commit=off` in the launcher only). A power
+  cut can lose the last second of local demo data. Real deployments keep the safe default.
+- **Local media is kept in memory** (up to 128 MB). A file deleted by the worker can still be served for about 5 minutes.

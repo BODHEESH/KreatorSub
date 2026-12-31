@@ -4,7 +4,7 @@
 //   pnpm db:local     database only
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
@@ -76,6 +76,26 @@ function service(name, argv, cwd) {
   children.push(p);
 }
 
+/** True when every migration has been applied. Loading Prisma just to hear that takes a while on a slow disk. */
+async function upToDate() {
+  if (!pg) return false;
+  const client = pg.getPgClient(new URL(process.env.DATABASE_URL).pathname.slice(1));
+  try {
+    await client.connect();
+    const { rows } = await client.query(
+      'SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL',
+    );
+    const done = new Set(rows.map((r) => r.migration_name));
+    return readdirSync(join(root, 'packages/database/migrations'), { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .every((d) => done.has(d.name));
+  } catch {
+    return false; // a new database
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
 try {
   const url = new URL(process.env.DATABASE_URL);
   const port = Number(url.port);
@@ -89,6 +109,12 @@ try {
       user: url.username,
       password: url.password,
       persistent: true,
+      // Do not make people wait for this computer's disk on every save. A power cut can lose the last second.
+      postgresFlags: [
+        ...['-c', 'synchronous_commit=off'],
+        // Remembers which data was in use and loads it into memory at the next start.
+        ...['-c', 'shared_preload_libraries=pg_prewarm', '-c', 'pg_prewarm.autoprewarm_interval=60s'],
+      ],
       initdbFlags: ['--encoding=UTF8', '--locale=C'],
       onLog: () => {},
       onError: () => {},
@@ -112,9 +138,10 @@ try {
       const filter = args.has('--dev') ? ['--filter=!@kreator/web'] : [];
       await run(join(root, 'node_modules/turbo/bin/turbo'), ['run', 'build', ...filter]);
     }
-    await run(join(root, 'packages/database/node_modules/prisma/build/index.js'), ['migrate', 'deploy'], {
-      cwd: join(root, 'packages/database'),
-    });
+    if (!(await upToDate()))
+      await run(join(root, 'packages/database/node_modules/prisma/build/index.js'), ['migrate', 'deploy'], {
+        cwd: join(root, 'packages/database'),
+      });
     await run(join(root, 'apps/workers/dist/seed.js'), []);
     service('api', ['dist/main.js'], 'apps/api');
     service('worker', ['dist/main.js'], 'apps/workers');
@@ -137,6 +164,36 @@ try {
     ) {
       await new Promise((r) => setTimeout(r, 500));
     }
+    // The web app loads each page's code on its first visit. Make that visit now, not when someone is waiting.
+    // Reading the page files once also puts them in memory, which matters when the project is on a slow disk.
+    const files = join(root, 'apps/web/.next/static');
+    if (existsSync(files))
+      for (const f of readdirSync(files, { recursive: true, withFileTypes: true }))
+        if (f.isFile()) readFileSync(join(f.parentPath, f.name));
+    const pages = [
+      '',
+      'explore',
+      'login',
+      'register',
+      'create',
+      'activity',
+      'profile',
+      'settings',
+      'subscriptions',
+    ];
+    pages.push('studio', 'studio/upload', 'studio/library', 'admin', 'admin/moderation');
+    const reels = await fetch('http://127.0.0.1:3000/api/v1/feed/reels?limit=1')
+      .then((r) => r.json())
+      .catch(() => null);
+    const first = reels?.items?.[0];
+    if (first) pages.push(`reels/${first.id}`, `c/${first.creator.slug}`);
+    await Promise.all(
+      pages.map((p) =>
+        fetch(`http://127.0.0.1:3000/${p}`)
+          .then((r) => r.text())
+          .catch(() => {}),
+      ),
+    );
     console.log('\nReady: open http://localhost:3000   (Ctrl+C stops everything)\n');
     if (args.has('--open') && process.platform === 'win32')
       spawn('cmd', ['/c', 'start', 'http://localhost:3000']);

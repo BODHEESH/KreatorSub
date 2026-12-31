@@ -29,12 +29,15 @@ export function Feed({ start, creator }: { start?: string; creator?: string }) {
   const [scope, setScope] = useState<'foryou' | 'following'>('foryou');
   const [index, setIndex] = useState(0);
   const [preload, setPreload] = useState(false);
+  // The video on screen gets the whole connection first. The next ones load once it plays.
+  const [started, setStarted] = useState(false);
+  const onStart = useCallback(() => setStarted(true), []);
   const box = useRef<HTMLDivElement>(null);
   const online = useOnline();
   useEffect(() => setPreload(mayPreload()), []);
 
   const q = useInfiniteQuery({
-    queryKey: ['reels', scope, start ?? '', creator ?? '', me?.id ?? ''],
+    queryKey: ['reels', scope, start ?? '', creator ?? ''],
     queryFn: ({ pageParam, signal }) => {
       const p = new URLSearchParams({ scope });
       if (creator) p.set('creator', creator);
@@ -179,7 +182,10 @@ export function Feed({ start, creator }: { start?: string; creator?: string }) {
                 <ReelView
                   reel={r}
                   active={i === index}
-                  preload={preload && (i === index + 1 || i === index + 2)}
+                  preload={
+                    preload && (started || !!reels[index]?.locked) && (i === index + 1 || i === index + 2)
+                  }
+                  onStart={onStart}
                 />
               )}
             </section>

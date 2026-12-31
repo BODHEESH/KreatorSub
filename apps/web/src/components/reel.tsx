@@ -55,10 +55,12 @@ export const ReelView = memo(function ReelView({
   reel,
   active,
   preload,
+  onStart,
 }: {
   reel: Reel;
   active: boolean;
   preload: boolean;
+  onStart?: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -75,6 +77,7 @@ export const ReelView = memo(function ReelView({
     load: !reel.locked && (active || preload),
     active: active && !reel.locked,
     autoplay: !reduced,
+    onStart,
   });
   const c = reel.creator;
 

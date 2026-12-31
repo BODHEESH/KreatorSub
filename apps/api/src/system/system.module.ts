@@ -55,7 +55,7 @@ class LocalController {
 
   /** The web app forwards /media/* here. */
   @Get('local-media/*path')
-  media(@Req() req: AppRequest, @Res() res: Response) {
+  async media(@Req() req: AppRequest, @Res() res: Response) {
     const key = decodeURIComponent(req.path.split('/local-media/')[1] ?? '');
     if (!this.storage.mayRead(key, (req.cookies as Record<string, string>)[LOCAL_COOKIE]))
       throw forbidden('Playback access has expired', 'MEDIA_DENIED');
@@ -80,6 +80,8 @@ class LocalController {
       'Cache-Control',
       key.startsWith('videos/') ? 'private, max-age=600' : 'public, max-age=31536000, immutable',
     );
+    const body = req.headers.range ? null : await this.storage.readMedia(key);
+    if (body) return void res.end(body);
     res.sendFile(file, { dotfiles: 'allow', cacheControl: false }, (e) => {
       if (e && !res.headersSent)
         res.status(404).json({ error: { code: 'NOT_FOUND', message: 'That file was not found' } });
